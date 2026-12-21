@@ -15,6 +15,8 @@ export async function register() {
     await migrarMetaAnuncios(q);
     const { migrarCapiVentas } = await import('./lib/capi-ventas.js');
     await migrarCapiVentas(q);
+    const { migrarAgente } = await import('./lib/agente-schema.js');
+    await migrarAgente(q);
   } catch (err) {
     console.error('[panel] migracion de la base:', err.message);
   }

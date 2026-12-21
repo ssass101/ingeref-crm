@@ -56,6 +56,56 @@ INSERT INTO hestia.cuentas (account_id, canal, perfil, nombre, waba_id, page_id,
 En WhatsApp el dataset de CAPI es por WABA: para que las campañas B2B y B2C aprendan por
 separado, cada número tiene que estar en su propia WABA (dentro del mismo BM).
 
+## Agentes en n8n
+
+`n8n/workflows/` tiene tres workflows. Se generan con `python3 n8n/generar.py` (editar ahí, no el JSON).
+
+- **agente.json** (Ingeref - Agente): webhook único de Meta en `/webhook/meta` para WhatsApp e
+  Instagram. Valida la firma, transcribe audios (Groq), registra el mensaje, espera unos segundos
+  para agrupar mensajes seguidos, arma el contexto, llama a Claude, manda la respuesta y aplica las
+  marcas (línea, datos, calificado, perdido, cortes, bot).
+- **recontactos.json** (Ingeref - Recontactos): cada 5 minutos manda el recontacto a quien quedó
+  sin responder en etapa Nuevo, dentro de la ventana de 24 h.
+- **alerta-de-errores.json**: aviso por mail cuando falla un workflow (configurarlo como
+  "Error workflow" de los otros dos).
+
+Qué agente responde: cada número de WhatsApp tiene su perfil en `hestia.cuentas` (b2b o b2c).
+Instagram es una sola bandeja: mientras el lead no tiene línea, el agente clasifica por contenido
+(CO2 y refrigeración van a empresas sin preguntar; solo pregunta en el caso gris); con la línea
+definida, atiende el prompt que corresponde. Los prompts se editan en `hestia.perfiles`
+(columnas `system_prompt` e `informacion`), sin tocar código.
+
+Variables del servicio de n8n:
+
+| Variable | Para qué |
+|---|---|
+| `META_TOKEN` | token de usuario del sistema del BM (WhatsApp: enviar y bajar audios) |
+| `META_PAGE_TOKEN` | token de la página vinculada al Instagram (enviar por IG) |
+| `META_VERIFY_TOKEN` | texto que se carga en la app de Meta al suscribir el webhook |
+| `META_APP_SECRET` | secreto de la app; si está, descarta webhooks sin firma válida |
+| `ANTHROPIC_API_KEY` | API de Claude (`ANTHROPIC_MODEL` opcional, por defecto `claude-sonnet-5-5`) |
+| `GROQ_API_KEY` | transcripción de audios |
+| `AGENTE_ESPERA_SEG` | opcional, segundos para agrupar mensajes (por defecto 8) |
+| `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` | los workflows leen las variables de arriba |
+| `NODE_FUNCTION_ALLOW_BUILTIN=crypto` | validación de firma |
+
+Credencial de Postgres: al importar, asignar la credencial "Ingeref DB" (la misma base del panel).
+
+## Despliegue en Railway
+
+Un proyecto de Railway con tres servicios:
+
+1. **Postgres** (plugin de Railway).
+2. **panel**: desde este repo, carpeta raíz `panel`, `npm run build` / `npm start`. Variables del
+   panel (arriba) con `DATABASE_URL` apuntando al Postgres. Dominio: `crm.<dominio de Ingeref>`
+   (CNAME en el DNS de Ingeref).
+3. **n8n**: imagen oficial `n8nio/n8n`, con su propia base (puede ser otra base en el mismo
+   Postgres) y las variables de arriba. Dominio: `n8n.<dominio de Ingeref>`; la URL del webhook
+   para Meta queda `https://n8n.<dominio>/webhook/meta`.
+
+Orden: Postgres → panel (crea el esquema) → cargar `hestia.cuentas` → n8n e importar workflows →
+suscribir el webhook en la app de Meta (campos `messages` de WhatsApp e Instagram).
+
 ## Probar en local
 
 ```bash

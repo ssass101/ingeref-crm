@@ -1,0 +1,920 @@
+{
+  "name": "Ingeref - Agente",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "meta",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "0ae206ca-59d6-5f93-a6c3-a56a282ee792",
+      "name": "Webhook verificar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -300
+      ],
+      "webhookId": "9c4a68e8-43b6-5390-90a1-c878c057941c"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.verify_token'] === $env.META_VERIFY_TOKEN ? $json.query['hub.challenge'] : 'token incorrecto' }}",
+        "options": {}
+      },
+      "id": "c29ed66d-c5c4-57fb-90fd-12f614e3e5c7",
+      "name": "Responder verificación",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meta",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "936a6a1b-450d-5aa4-af4b-fae0384e57a4",
+      "name": "Webhook Meta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "08532f2d-1b94-5f49-b0ff-0c4649d94db1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Una salida por mensaje del cliente, igual para WhatsApp e Instagram.\n// Si META_APP_SECRET esta cargado, descarta lo que no venga firmado por Meta.\nconst secreto = $env.META_APP_SECRET || '';\nconst salida = [];\nfor (const it of $input.all()) {\n  const b = it.json.body || {};\n  if (secreto) {\n    const crypto = require('crypto');\n    const crudo = it.binary && it.binary.data ? Buffer.from(it.binary.data.data, 'base64') : Buffer.from(JSON.stringify(b));\n    const firma = 'sha256=' + crypto.createHmac('sha256', secreto).update(crudo).digest('hex');\n    const llega = String((it.json.headers || {})['x-hub-signature-256'] || '');\n    if (llega.length !== firma.length || !crypto.timingSafeEqual(Buffer.from(llega), Buffer.from(firma))) continue;\n  }\n  if (b.object === 'whatsapp_business_account') {\n    for (const e of b.entry || []) for (const ch of e.changes || []) {\n      const v = ch.value || {};\n      const cuenta = v.metadata && v.metadata.phone_number_id;\n      const nombres = {};\n      for (const c of v.contacts || []) nombres[c.wa_id] = (c.profile && c.profile.name) || '';\n      for (const m of v.messages || []) {\n        let texto = '', tipo = '', id = '', mime = '';\n        if (m.type === 'text') texto = (m.text && m.text.body) || '';\n        else if (m.type === 'interactive') { const r = m.interactive || {}; texto = (r.button_reply || r.list_reply || {}).title || ''; }\n        else if (m.type === 'button') texto = (m.button && m.button.text) || '';\n        else if (m.type === 'location') { const l = m.location || {}; texto = `[Ubicación] ${l.name || ''} ${l.address || ''} (${l.latitude}, ${l.longitude})`.trim(); }\n        else if (['image', 'audio', 'video', 'document', 'sticker'].includes(m.type)) {\n          const d = m[m.type] || {}; tipo = m.type; id = d.id || ''; mime = d.mime_type || ''; texto = d.caption || '';\n        } else texto = `[${m.type}]`;\n        const r = m.referral || null;\n        salida.push({ json: {\n          canal: 'whatsapp', account: cuenta, conv: m.from, tel: m.from, nombre: nombres[m.from] || '',\n          event_id: m.id, texto, media_tipo: tipo, media_id: id, media_mime: mime, media_url: '',\n          origen: r ? { source_type: r.source_type || '', source_id: r.source_id || '', source_url: r.source_url || '',\n                        ctwa_clid: r.ctwa_clid || '', headline: r.headline || '', body: r.body || '',\n                        media_type: r.media_type || '', image_url: r.image_url || r.thumbnail_url || '', raw: r } : null,\n        } });\n      }\n    }\n  } else if (b.object === 'instagram') {\n    for (const e of b.entry || []) for (const ev of e.messaging || []) {\n      const msg = ev.message;\n      if (!msg || msg.is_echo || msg.is_deleted) continue;\n      const adj = (msg.attachments || [])[0];\n      let tipo = '', url = '';\n      if (adj) { tipo = adj.type === 'image' ? 'image' : adj.type === 'audio' ? 'audio' : adj.type === 'video' ? 'video' : 'document'; url = (adj.payload && adj.payload.url) || ''; }\n      const r = msg.referral || ev.referral || null;\n      const ad = (r && r.ads_context_data) || {};\n      salida.push({ json: {\n        canal: 'instagram', account: ev.recipient.id, conv: ev.sender.id, tel: '', nombre: '',\n        event_id: msg.mid, texto: msg.text || (msg.quick_reply && msg.quick_reply.payload) || '',\n        media_tipo: tipo, media_id: url ? msg.mid : '', media_mime: '', media_url: url,\n        origen: r ? { source_type: r.source || 'ad', source_id: r.ad_id || '', source_url: '', ctwa_clid: '',\n                      headline: ad.ad_title || '', body: '', media_type: ad.photo_url ? 'image' : '',\n                      image_url: ad.photo_url || '', raw: r } : null,\n      } });\n    }\n  }\n}\nreturn salida;\n"
+      },
+      "id": "161f3b92-37cf-5ee0-b002-8266547d2cf5",
+      "name": "Normalizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "83e8217b-f9e2-58ac-8a84-20e62f0dbfef",
+              "leftValue": "={{ !!$json.origen }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4504f729-d2b4-5772-b68c-6cda2991f18e",
+      "name": "¿Viene de anuncio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO hestia.conversacion_origen\n  (account_id, conversation_id, source_type, source_id, source_url, ctwa_clid, headline, body, media_type, image_url, raw_referral)\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)\nON CONFLICT (account_id, conversation_id) DO NOTHING",
+        "options": {
+          "queryReplacement": "={{ [$json.account, $json.conv, $json.origen.source_type, $json.origen.source_id, $json.origen.source_url, $json.origen.ctwa_clid, $json.origen.headline, $json.origen.body, $json.origen.media_type, $json.origen.image_url, JSON.stringify($json.origen.raw)] }}"
+        }
+      },
+      "id": "bb90ca2d-62d5-5ad1-a81c-7648a2b16d19",
+      "name": "Guardar origen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        -220
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "INGEREF_DB",
+          "name": "Ingeref DB"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fba8c5b9-8566-5a8f-9e60-2422cf094928",
+              "leftValue": "={{ $json.media_tipo === 'audio' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4f486dde-2746-5880-987a-57f3e0951c11",
+      "name": "¿Es audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3bee7e0c-6d29-5660-a1e7-efe5024f0ea0",
+              "leftValue": "={{ $json.canal === 'whatsapp' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8ddef2a0-193d-5de9-9d12-4d1dc112875c",
+      "name": "¿Audio de WhatsApp?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.META_GRAPH_URL || 'https://graph.facebook.com/v24.0') + '/' + $json.media_id }}",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.META_TOKEN }}"
+            }
+          ]
+        }
+      },
+      "id": "b644e3d8-c06f-594b-ad94-fed902743deb",
+      "name": "Ubicar audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// WhatsApp da un id: la URL real (temporal) sale de la Graph API.\nreturn { json: { ...$('Normalizar').item.json, media_url: $json.url || '' } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "7ed66384-be8f-5a7e-ad54-988e3f19afd9",
+      "name": "URL del audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.media_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $json.canal === 'whatsapp' ? 'Bearer ' + $env.META_TOKEN : '' }}"
+            }
+          ]
+        }
+      },
+      "id": "8d79d78b-b767-5b8d-adce-915cc5cbd2f5",
+      "name": "Bajar audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -40
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GROQ_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "model",
+              "value": "whisper-large-v3"
+            },
+            {
+              "name": "language",
+              "value": "es"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f6fb0e19-2571-515e-b7a9-7d6dc1661777",
+      "name": "Transcribir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -40
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Normalizar').item.json;\nconst t = ($json.text || '').trim();\nreturn { json: { ...base, texto: [base.texto, t ? `[Audio] ${t}` : '[Audio sin transcribir]'].filter(Boolean).join('\\n') } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "85db765e-eaa4-5cff-a700-036045f58872",
+      "name": "Texto del audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT hestia.agente_entrada($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS r",
+        "options": {
+          "queryReplacement": "={{ [$json.account, $json.conv, $json.texto, $json.nombre, $json.tel, $json.event_id, $json.canal, $json.media_tipo, $json.media_id, $json.media_mime] }}"
+        }
+      },
+      "id": "5aed156b-09a7-5c6a-bdab-2e617d6d3af5",
+      "name": "Registrar entrada",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1980,
+        120
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "INGEREF_DB",
+          "name": "Ingeref DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "623a5dbd-9e90-58e6-b4f0-065c0bfba06a",
+              "leftValue": "={{ $json.r.responder === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d34b86da-6d88-5506-be13-6376c373a4c4",
+      "name": "¿Responder?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Normalizar').item.json.canal === 'whatsapp' ? ($env.META_GRAPH_URL || 'https://graph.facebook.com/v24.0') + '/' + $('Normalizar').item.json.account + '/messages' : ($env.META_GRAPH_URL || 'https://graph.facebook.com/v24.0') + '/' + $json.r.page_id + '/messages' }}",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + ($('Normalizar').item.json.canal === 'whatsapp' ? $env.META_TOKEN : $env.META_PAGE_TOKEN) }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Normalizar').item.json.canal === 'whatsapp' ? { messaging_product: 'whatsapp', status: 'read', message_id: $('Normalizar').item.json.event_id, typing_indicator: { type: 'text' } } : { recipient: { id: $('Normalizar').item.json.conv }, sender_action: 'typing_on' }) }}"
+      },
+      "id": "9af619b6-3b3d-57fd-8158-f31e0473cd98",
+      "name": "Escribiendo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        100
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": "={{ Number($env.AGENTE_ESPERA_SEG || 8) }}"
+      },
+      "id": "74dcc05f-a062-54c1-bc67-2ce581715e52",
+      "name": "Agrupar mensajes",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        100
+      ],
+      "webhookId": "3dc8d9c1-0668-5289-b531-c53feef5de2c"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT hestia.agente_ultimo($1, $2, $3::bigint) AS ultimo",
+        "options": {
+          "queryReplacement": "={{ [$('Normalizar').item.json.account, $('Normalizar').item.json.conv, $('Registrar entrada').item.json.r.mensaje_id] }}"
+        }
+      },
+      "id": "07d71063-d92c-5c53-9c29-cda6daa29480",
+      "name": "¿Es el último?",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2860,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "INGEREF_DB",
+          "name": "Ingeref DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "51029873-1708-5bca-bd1b-9487ef24f363",
+              "leftValue": "={{ $json.ultimo === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "9848808d-ac90-5642-a859-d3eb47573b83",
+      "name": "¿Sigue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3080,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT hestia.agente_contexto($1, $2) AS c",
+        "options": {
+          "queryReplacement": "={{ [$('Normalizar').item.json.account, $('Normalizar').item.json.conv] }}"
+        }
+      },
+      "id": "76253aa3-4860-5401-aac6-c4677688656c",
+      "name": "Contexto",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3300,
+        80
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "INGEREF_DB",
+          "name": "Ingeref DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages' }}",
+        "options": {
+          "timeout": 60000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.ANTHROPIC_API_KEY }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 800, system: [ { type: 'text', text: $json.c.system, cache_control: { type: 'ephemeral' } }, { type: 'text', text: $json.c.estado } ], messages: $json.c.mensajes }) }}"
+      },
+      "id": "67639996-6252-5a68-b2b2-268d74686b68",
+      "name": "Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3520,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Separa el mensaje de las marcas del agente ([[...]]) y arma lo que se manda y se registra.\nconst n = $('Normalizar').item.json;\nconst crudo = (($json.content || []).filter(b => b.type === 'text').map(b => b.text).join('\\n')).trim();\nlet linea = '', marca = '';\nconst datos = {};\nconst l = crudo.match(/\\[\\[LINEA:\\s*(hvac|co2|hogar)\\s*\\]\\]/i);\nif (l) linea = l[1].toLowerCase();\nfor (const d of crudo.matchAll(/\\[\\[DATOS:\\s*(\\{[\\s\\S]*?\\})\\s*\\]\\]/g)) {\n  try { Object.assign(datos, JSON.parse(d[1])); } catch (e) { /* JSON roto: se ignora */ }\n}\nif (/\\[\\[BOT\\]\\]/i.test(crudo)) marca = 'bot';\nelse if (/\\[\\[CORTE_INSULTO\\]\\]/i.test(crudo)) marca = 'corte_insulto';\nelse if (/\\[\\[CORTE_NO_CLIENTE\\]\\]/i.test(crudo)) marca = 'corte_no_cliente';\nelse if (/\\[\\[PERDIDO\\]\\]/i.test(crudo)) marca = 'perdido';\nelse if (/\\[\\[CALIFICADO\\]\\]/i.test(crudo)) marca = 'calificado';\nlet texto = crudo.replace(/\\[\\[[\\s\\S]*?\\]\\]/g, '').replace(/\\n{3,}/g, '\\n\\n').trim();\nif (marca === 'bot') texto = '';\nelse if (!texto) texto = 'Gracias por escribirnos. En breve te respondemos por acá.';\nif (n.canal === 'instagram' && texto.length > 1000) texto = texto.slice(0, 990).trim() + '…';\nreturn { json: { canal: n.canal, account: n.account, conv: n.conv, page_id: $('Registrar entrada').item.json.r.page_id || '',\n                 texto, marca, linea, datos } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "bb9f0742-ec42-5068-ac87-14a81e80324c",
+      "name": "Procesar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "948fdfff-f9fc-536b-9909-9c632b6ea04b",
+              "leftValue": "={{ $json.texto !== '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a8c76b98-2f5f-5bd7-bbaf-6af371234cdc",
+      "name": "¿Hay mensaje?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3960,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.canal === 'whatsapp' ? ($env.META_GRAPH_URL || 'https://graph.facebook.com/v24.0') + '/' + $json.account + '/messages' : ($env.META_GRAPH_URL || 'https://graph.facebook.com/v24.0') + '/' + $json.page_id + '/messages' }}",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + ($json.canal === 'whatsapp' ? $env.META_TOKEN : $env.META_PAGE_TOKEN) }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.canal === 'whatsapp' ? { messaging_product: 'whatsapp', recipient_type: 'individual', to: $json.conv, type: 'text', text: { preview_url: false, body: $json.texto } } : { recipient: { id: $json.conv }, messaging_type: 'RESPONSE', message: { text: $json.texto } }) }}"
+      },
+      "id": "2bf4774e-b977-590c-b454-9416087f98cb",
+      "name": "Enviar a Meta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4180,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT hestia.agente_salida($1, $2, $3, $4, $5, $6, $7, $8::jsonb) AS lead_id",
+        "options": {
+          "queryReplacement": "={{ [$('Procesar respuesta').item.json.account, $('Procesar respuesta').item.json.conv, $('Procesar respuesta').item.json.texto, ($json.messages && $json.messages[0] && $json.messages[0].id) || $json.message_id || '', $('Procesar respuesta').item.json.canal, $('Procesar respuesta').item.json.marca, $('Procesar respuesta').item.json.linea, JSON.stringify($('Procesar respuesta').item.json.datos)] }}"
+        }
+      },
+      "id": "d019940a-2952-525e-87bc-80a3684b3b9c",
+      "name": "Registrar salida",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        4400,
+        80
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "INGEREF_DB",
+          "name": "Ingeref DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook verificar": {
+      "main": [
+        [
+          {
+            "node": "Responder verificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Meta": {
+      "main": [
+        [
+          {
+            "node": "Normalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar": {
+      "main": [
+        [
+          {
+            "node": "¿Viene de anuncio?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Es audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Viene de anuncio?": {
+      "main": [
+        [
+          {
+            "node": "Guardar origen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es audio?": {
+      "main": [
+        [
+          {
+            "node": "¿Audio de WhatsApp?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Audio de WhatsApp?": {
+      "main": [
+        [
+          {
+            "node": "Ubicar audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bajar audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ubicar audio": {
+      "main": [
+        [
+          {
+            "node": "URL del audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "URL del audio": {
+      "main": [
+        [
+          {
+            "node": "Bajar audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bajar audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribir": {
+      "main": [
+        [
+          {
+            "node": "Texto del audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Texto del audio": {
+      "main": [
+        [
+          {
+            "node": "Registrar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Responder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Responder?": {
+      "main": [
+        [
+          {
+            "node": "Escribiendo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escribiendo": {
+      "main": [
+        [
+          {
+            "node": "Agrupar mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agrupar mensajes": {
+      "main": [
+        [
+          {
+            "node": "¿Es el último?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es el último?": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue?": {
+      "main": [
+        [
+          {
+            "node": "Contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto": {
+      "main": [
+        [
+          {
+            "node": "Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "main": [
+        [
+          {
+            "node": "Procesar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar respuesta": {
+      "main": [
+        [
+          {
+            "node": "¿Hay mensaje?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay mensaje?": {
+      "main": [
+        [
+          {
+            "node": "Enviar a Meta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar a Meta": {
+      "main": [
+        [
+          {
+            "node": "Registrar salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false
+}
