@@ -24,6 +24,8 @@ RESEND_API_KEY=<clave de Resend>
 MAIL_FROM=Ingeref CRM <avisos@canvasde.com>
 VENTAS_ALERTAS_MAIL=<mail que recibe avisos si nadie tiene líneas asignadas>
 PRIVACIDAD_MAIL=<mail de contacto para privacidad>
+BACKUP_KEY=<clave para cifrar las copias de seguridad; guardarla aparte>
+BACKUP_EMAIL=<mail que recibe la copia diaria; necesita Resend>
 ```
 
 ## Variables de n8n
