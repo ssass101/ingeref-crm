@@ -1,0 +1,72 @@
+import Link from 'next/link';
+import { requireEquipo } from '@/lib/auth';
+import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
+import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import Filtros from './Filtros';
+import Tablero from './Tablero';
+import { estadosRespuesta } from '@/lib/alertas';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Ventas({ searchParams }) {
+  const user = await requireEquipo();
+  const sp = await searchParams;
+  const todos = sp.todos === '1';
+  const filtros = {};
+  if (LINEAS.includes(sp?.linea)) filtros.linea = sp.linea;
+  if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
+  const [leads, viejos, usuarios] = await Promise.all([
+    listarLeads({ verNuevosViejos: todos, ...filtros, userId: user.id }),
+    todos ? Promise.resolve(0) : contarNuevosViejos(),
+    usuariosAsignables(),
+  ]);
+
+  const est = leads.length ? await estadosRespuesta(leads.map((l) => l.id)) : {};
+  const ahora = Date.now();
+  const tarjetas = leads.map((l) => ({
+    id: l.id,
+    nombre: l.nombre || l.telefono || 'Sin nombre',
+    empresa: [l.empresa, l.linea ? LINEA_LABEL[l.linea] : '', l.asignado_nombre || 'sin asignar'].filter(Boolean).join(' · '),
+    telefono: l.telefono || '',
+    etapa: l.etapa,
+    motivo: l.motivo_perdida || '',
+    origen: l.origen_tipo === 'ad' ? 'anuncio' : l.origen_tipo ? 'organico' : '',
+    campana: l.origen_campana || '',
+    ultimoTexto: (l.ultimo_texto || '').slice(0, 90),
+    sem: est[l.id]?.color ? est[l.id] : null,
+    ultimoSaliente: l.ultima_direccion === 'saliente',
+    ultimoTs: l.ultimo_ts ? new Date(l.ultimo_ts).toISOString() : null,
+    diasEnEtapa: Math.floor((ahora - new Date(l.etapa_desde).getTime()) / 86400000),
+    quieto:
+      !['ganado', 'perdido'].includes(l.etapa) &&
+      ahora - new Date(l.actividad).getTime() > QUIETO_HORAS * 3600000,
+  }));
+
+  return (
+    <>
+      <div className="spread">
+        <div>
+          <h1>Embudo</h1>
+          <p className="sub">
+            Contactos de las tres líneas. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
+          </p>
+        </div>
+        <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
+          <Link href="/ventas/nuevo" className="btn small primary">Cargar contacto</Link>
+          <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} />
+        </div>
+      </div>
+
+      <Tablero etapas={ETAPAS} tarjetas={tarjetas} />
+
+      <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
+        En rojo: sin movimiento hace más de {QUIETO_HORAS / 24} días.{' '}
+        {todos ? (
+          <Link href="/ventas">Ocultar los Nuevos sin actividad</Link>
+        ) : viejos > 0 ? (
+          <>Hay {viejos} {viejos === 1 ? 'Nuevo' : 'Nuevos'} sin actividad hace más de {NUEVOS_VISIBLES_DIAS} días, ocultos. <Link href="/ventas?todos=1">Mostrarlos</Link></>
+        ) : null}
+      </p>
+    </>
+  );
+}

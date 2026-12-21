@@ -1,0 +1,335 @@
+import { q } from './db';
+import { esLinea } from './lineas';
+
+// Etapas del embudo, en orden. `key` es lo que se guarda en la base.
+export const ETAPAS = [
+  { key: 'nuevo', label: 'Nuevo' },
+  { key: 'calificado', label: 'Calificado' },
+  { key: 'visita', label: 'Visita o reunión' },
+  { key: 'presupuesto', label: 'Presupuesto enviado' },
+  { key: 'ganado', label: 'Ganado' },
+  { key: 'perdido', label: 'Perdido' },
+];
+
+// Filtros comunes de bandeja y tablero: linea ('' = todas) y asignado ('' = todos,
+// 'yo' = el usuario actual, 'nadie' = sin asignar, o el id de un usuario).
+function filtroAsignado(asignado, userId) {
+  if (asignado === 'yo') return Number(userId) || -1;
+  if (asignado === 'nadie') return 0;
+  const n = Number(asignado);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+const SQL_FILTROS = (pl, pa) =>
+  `($${pl}::text = '' OR l.linea = $${pl}::text)
+   AND ($${pa}::int IS NULL OR ($${pa}::int = 0 AND l.asignado_a IS NULL) OR l.asignado_a = $${pa}::int)`;
+
+// Usuarios activos para asignar leads.
+export async function usuariosAsignables() {
+  return q('SELECT id, coalesce(nombre, email) AS nombre FROM hestia.usuarios WHERE activo ORDER BY 2');
+}
+export const ETAPA_LABEL = Object.fromEntries(ETAPAS.map((e) => [e.key, e.label]));
+export const esEtapa = (v) => ETAPAS.some((e) => e.key === v);
+
+// Un lead se marca "quieto" si no hubo mensajes ni cambios en este tiempo.
+export const QUIETO_HORAS = 48;
+// Los Nuevos sin movimiento en estos dias se esconden del tablero (siguen en la base).
+export const NUEVOS_VISIBLES_DIAS = 7;
+
+// Tablero: todos los leads con su ultimo mensaje. El volumen es chico (decenas o cientos),
+// asi que se trae todo en una consulta y se agrupa por etapa en la pagina.
+export async function listarLeads({ verNuevosViejos = false, linea = '', asignado = '', userId = null } = {}) {
+  return q(
+    `SELECT l.id, l.account_id, l.conversation_id, l.telefono, l.nombre, l.empresa,
+            l.linea, l.asignado_a, coalesce(ua.nombre, ua.email) AS asignado_nombre,
+            l.etapa, l.etapa_desde, l.motivo_perdida, l.creado_en, l.actualizado_en,
+            um.ts AS ultimo_ts, um.texto AS ultimo_texto, um.direccion AS ultima_direccion,
+            co.source_type AS origen_tipo, ma.campana AS origen_campana,
+            greatest(l.actualizado_en, l.etapa_desde, coalesce(um.ts, l.creado_en)) AS actividad
+       FROM hestia.leads l
+       LEFT JOIN LATERAL (
+              SELECT m.ts, m.texto, m.direccion
+                FROM hestia.mensajes m
+               WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id
+               ORDER BY m.ts DESC, m.id DESC
+               LIMIT 1) um ON true
+       LEFT JOIN hestia.conversacion_origen co
+              ON co.account_id = l.account_id AND co.conversation_id = l.conversation_id
+       LEFT JOIN hestia.meta_anuncios ma ON ma.ad_id = co.source_id
+       LEFT JOIN hestia.usuarios ua ON ua.id = l.asignado_a
+      WHERE ($1
+             OR l.etapa <> 'nuevo'
+             OR greatest(l.actualizado_en, coalesce(um.ts, l.creado_en)) > now() - ($2 || ' days')::interval)
+        AND ${SQL_FILTROS(3, 4)}
+      ORDER BY actividad DESC`,
+    [Boolean(verNuevosViejos), String(NUEVOS_VISIBLES_DIAS), esLinea(linea) ? linea : '', filtroAsignado(asignado, userId)]
+  );
+}
+
+export async function contarNuevosViejos() {
+  const [r] = await q(
+    `SELECT count(*)::int AS n
+       FROM hestia.leads l
+      WHERE l.etapa = 'nuevo'
+        AND greatest(l.actualizado_en,
+                     coalesce((SELECT max(m.ts) FROM hestia.mensajes m
+                                WHERE m.account_id = l.account_id
+                                  AND m.conversation_id = l.conversation_id), l.creado_en))
+            <= now() - ($1 || ' days')::interval`,
+    [String(NUEVOS_VISIBLES_DIAS)]
+  );
+  return r?.n ?? 0;
+}
+
+export async function leadDe(id) {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) return null;
+  const rows = await q(
+    `SELECT l.*, coalesce(ua.nombre, ua.email) AS asignado_nombre, cu.canal, cu.perfil,
+            co.source_type AS origen_tipo, co.headline AS origen_headline,
+            co.source_url AS origen_url, co.created_at AS origen_ts, co.source_id AS origen_ad_id,
+            co.body AS origen_texto, co.media_type AS origen_media,
+            ma.campana AS origen_campana, ma.conjunto AS origen_conjunto, ma.anuncio AS origen_anuncio,
+            ma.error AS origen_error
+       FROM hestia.leads l
+       LEFT JOIN hestia.conversacion_origen co
+              ON co.account_id = l.account_id AND co.conversation_id = l.conversation_id
+       LEFT JOIN hestia.meta_anuncios ma ON ma.ad_id = co.source_id
+       LEFT JOIN hestia.usuarios ua ON ua.id = l.asignado_a
+       LEFT JOIN hestia.cuentas cu ON cu.account_id = l.account_id
+      WHERE l.id = $1`,
+    [n]
+  );
+  return rows[0] ?? null;
+}
+
+export async function mensajesDeLead(lead) {
+  return q(
+    `SELECT id, ts, direccion, texto
+       FROM hestia.mensajes
+      WHERE account_id = $1 AND conversation_id = $2
+      ORDER BY ts ASC, id ASC`,
+    [lead.account_id, lead.conversation_id]
+  );
+}
+
+export async function notasDe(leadId) {
+  return q('SELECT id, autor, texto, ts FROM hestia.lead_notas WHERE lead_id = $1 ORDER BY ts DESC, id DESC', [leadId]);
+}
+
+export async function eventosDe(leadId) {
+  return q(
+    'SELECT id, tipo, de, a, detalle, autor, ts FROM hestia.lead_eventos WHERE lead_id = $1 ORDER BY ts DESC, id DESC LIMIT 100',
+    [leadId]
+  );
+}
+
+// ---- Bandeja ----
+// WhatsApp deja escribir libre solo dentro de las 24 h desde el ultimo mensaje del cliente.
+export const VENTANA_HORAS = 24;
+// Al contestar a mano desde el panel, el agente se calla este tiempo en esa charla.
+export const PAUSA_HORAS = 12;
+
+// Charlas de WhatsApp e Instagram (los leads cargados a mano no tienen), con su ultimo
+// mensaje y cuantos mensajes del cliente hay sin leer.
+export async function listarBandeja({ linea = '', asignado = '', userId = null } = {}) {
+  return q(
+    `SELECT l.id, l.nombre, l.telefono, l.empresa, l.etapa, l.linea, l.origen AS canal,
+            coalesce(ua.nombre, ua.email) AS asignado_nombre,
+            um.ts AS ultimo_ts, um.texto AS ultimo_texto, um.direccion AS ultima_direccion,
+            (SELECT count(*)::int FROM hestia.mensajes m
+              WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id
+                AND m.direccion = 'entrante'
+                AND m.ts > coalesce(l.leido_hasta, '-infinity'::timestamptz)) AS sin_leer
+       FROM hestia.leads l
+       JOIN LATERAL (
+              SELECT m.ts, m.texto, m.direccion
+                FROM hestia.mensajes m
+               WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id
+               ORDER BY m.ts DESC, m.id DESC
+               LIMIT 1) um ON true
+       LEFT JOIN hestia.usuarios ua ON ua.id = l.asignado_a
+      WHERE l.origen <> 'manual'
+        AND ${SQL_FILTROS(1, 2)}
+      ORDER BY um.ts DESC
+      LIMIT 300`,
+    [esLinea(linea) ? linea : '', filtroAsignado(asignado, userId)]
+  );
+}
+
+// Mensajes de la charla, con quien los mando. despuesDe: solo los mas nuevos (polling).
+export async function chatDe(lead, despuesDe = 0) {
+  return q(
+    `SELECT m.id, m.ts, m.direccion, m.texto, m.media_tipo, m.media_id, coalesce(u.nombre, u.email) AS usuario
+       FROM hestia.mensajes m
+       LEFT JOIN hestia.usuarios u ON u.id = m.usuario_id
+      WHERE m.account_id = $1 AND m.conversation_id = $2 AND m.id > $3
+      ORDER BY m.ts ASC, m.id ASC`,
+    [lead.account_id, lead.conversation_id, Number(despuesDe) || 0]
+  );
+}
+
+// Pausa del agente y ventana de 24 h de esta charla.
+export async function estadoCharla(lead) {
+  const [r] = await q(
+    `SELECT (SELECT hasta FROM hestia.conversacion_pausa
+              WHERE account_id = $1 AND conversation_id = $2 AND hasta > now()) AS pausa_hasta,
+            (SELECT motivo FROM hestia.conversacion_pausa
+              WHERE account_id = $1 AND conversation_id = $2 AND hasta > now()) AS pausa_motivo,
+            (SELECT max(ts) FROM hestia.mensajes
+              WHERE account_id = $1 AND conversation_id = $2 AND direccion = 'entrante') AS ultimo_entrante`,
+    [lead.account_id, lead.conversation_id]
+  );
+  const ultimo = r?.ultimo_entrante ? new Date(r.ultimo_entrante) : null;
+  const cierra = ultimo ? new Date(ultimo.getTime() + VENTANA_HORAS * 3600e3) : null;
+  const hasta = r?.pausa_hasta ? new Date(r.pausa_hasta) : null;
+  return {
+    pausaHasta: hasta && Number.isFinite(hasta.getTime()) ? hasta.toISOString() : null,
+    pausaIndefinida: Boolean(r?.pausa_hasta) && !(hasta && Number.isFinite(hasta.getTime())),
+    // 'insulto' | 'no es cliente' si el agente corto la charla; null si no.
+    corte: /^corte: /.test(r?.pausa_motivo || '') ? r.pausa_motivo.slice(7) : null,
+    ventanaAbierta: Boolean(cierra && cierra > new Date()),
+    ventanaCierra: cierra ? cierra.toISOString() : null,
+  };
+}
+
+// ---- Contactos ----
+// Una fila por persona: los leads con el mismo telefono (ultimos 10 digitos) se juntan y
+// se muestra el mas reciente. Sin telefono, cada lead es su propio contacto.
+const HOY_AR = "(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date";
+
+export async function listarContactos({ q: texto = '', etapa = '', origen = '', campana = '', linea = '' } = {}) {
+  const busca = String(texto || '').trim().slice(0, 80);
+  return q(
+    `WITH base AS (
+       SELECT l.*, coalesce(hestia.tel_clave(l.telefono), 'lead-' || l.id) AS clave,
+              co.source_type AS origen_tipo,
+              ma.campana, ma.conjunto, ma.anuncio, co.source_id AS ad_id,
+              (SELECT max(m.ts) FROM hestia.mensajes m
+                WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id) AS ultimo_ts
+         FROM hestia.leads l
+         LEFT JOIN hestia.conversacion_origen co
+                ON co.account_id = l.account_id AND co.conversation_id = l.conversation_id
+         LEFT JOIN hestia.meta_anuncios ma ON ma.ad_id = co.source_id
+     ), agrupado AS (
+       SELECT DISTINCT ON (clave) clave, id, nombre, telefono, empresa, ciudad, etapa, origen, linea,
+              origen_tipo, campana, conjunto, anuncio, ad_id, creado_en,
+              greatest(actualizado_en, coalesce(ultimo_ts, creado_en)) AS ultimo_contacto,
+              count(*) OVER (PARTITION BY clave) AS charlas,
+              -- datos de cualquier charla de la misma persona, por si el mas nuevo no los tiene
+              max(nombre) OVER (PARTITION BY clave) AS nombre_alt,
+              max(empresa) OVER (PARTITION BY clave) AS empresa_alt
+         FROM base
+        ORDER BY clave, greatest(actualizado_en, coalesce(ultimo_ts, creado_en)) DESC
+     )
+     SELECT a.id, coalesce(a.nombre, a.nombre_alt) AS nombre, a.telefono,
+            coalesce(a.empresa, a.empresa_alt) AS empresa, a.ciudad, a.etapa, a.origen, a.linea,
+            a.origen_tipo, a.campana, a.conjunto, a.anuncio, a.ad_id,
+            a.creado_en, a.ultimo_contacto, a.charlas::int,
+            (SELECT count(*)::int FROM hestia.lead_tareas t
+              JOIN hestia.leads l2 ON l2.id = t.lead_id
+             WHERE t.hecha_en IS NULL
+               AND coalesce(hestia.tel_clave(l2.telefono), 'lead-' || l2.id) = a.clave) AS tareas
+       FROM agrupado a
+      WHERE ($1 = '' OR concat_ws(' ', a.nombre, a.nombre_alt, a.telefono, a.empresa, a.empresa_alt, a.ciudad) ILIKE '%' || $1 || '%'
+                     OR regexp_replace(coalesce(a.telefono, ''), '\\D', '', 'g') LIKE '%' || nullif(regexp_replace($1, '\\D', '', 'g'), '') || '%')
+        AND ($2 = '' OR a.etapa = $2)
+        AND ($5 = '' OR a.linea = $5)
+        AND ($3 = '' OR ($3 = 'anuncio' AND a.origen_tipo = 'ad')
+                     OR ($3 = 'organico' AND a.origen_tipo IS NOT NULL AND a.origen_tipo <> 'ad')
+                     OR ($3 = 'manual' AND a.origen = 'manual'))
+        AND ($4 = '' OR a.campana = $4)
+      ORDER BY a.ultimo_contacto DESC
+      LIMIT 2000`,
+    [busca, esEtapa(etapa) ? etapa : '', ['anuncio', 'organico', 'manual'].includes(origen) ? origen : '',
+     String(campana || '').slice(0, 200), esLinea(linea) ? linea : '']
+  );
+}
+
+// ---- Origen por campaña ----
+// Nombres de campaña conocidos, para el filtro de Contactos.
+export async function campanasConLeads() {
+  const filas = await q(
+    `SELECT DISTINCT ma.campana
+       FROM hestia.leads l
+       JOIN hestia.conversacion_origen co
+         ON co.account_id = l.account_id AND co.conversation_id = l.conversation_id
+       JOIN hestia.meta_anuncios ma ON ma.ad_id = co.source_id
+      WHERE ma.campana IS NOT NULL
+      ORDER BY 1`
+  );
+  return filas.map((f) => f.campana);
+}
+
+// Cuantos leads trajo cada campaña y hasta donde llegaron en el embudo. Cuenta un lead
+// como "llego a" una etapa si esta en ella o paso por ella (historial), asi un lead que
+// fue Demo y despues se perdio sigue contando como Demo. Los leads de anuncio sin nombre
+// de campaña (falta el token de Meta o Meta no lo devolvio) van en "Anuncio sin nombre".
+export async function resumenPorCampana({ dias = 90 } = {}) {
+  return q(
+    `WITH base AS (
+       SELECT l.id, l.etapa,
+              CASE WHEN l.origen = 'manual' THEN 'A mano'
+                   WHEN co.source_type = 'ad' THEN coalesce(ma.campana, 'Anuncio sin nombre')
+                   WHEN co.source_type IS NOT NULL THEN 'Orgánico'
+                   ELSE 'Sin dato de origen' END AS campana,
+              (co.source_type = 'ad') AS es_anuncio,
+              ARRAY(SELECT DISTINCT e.a FROM hestia.lead_eventos e
+                     WHERE e.lead_id = l.id AND e.tipo IN ('alta', 'etapa') AND e.a IS NOT NULL) || l.etapa AS paso
+         FROM hestia.leads l
+         LEFT JOIN hestia.conversacion_origen co
+                ON co.account_id = l.account_id AND co.conversation_id = l.conversation_id
+         LEFT JOIN hestia.meta_anuncios ma ON ma.ad_id = co.source_id
+        WHERE l.creado_en > now() - ($1 || ' days')::interval
+     )
+     SELECT campana, bool_or(coalesce(es_anuncio, false)) AS es_anuncio,
+            count(*)::int AS leads,
+            count(*) FILTER (WHERE paso && ARRAY['calificado','visita','presupuesto','ganado'])::int AS calificados,
+            count(*) FILTER (WHERE paso && ARRAY['visita','presupuesto','ganado'])::int AS visitas,
+            count(*) FILTER (WHERE paso && ARRAY['presupuesto','ganado'])::int AS presupuestos,
+            count(*) FILTER (WHERE paso && ARRAY['ganado'])::int AS ganados
+       FROM base
+      GROUP BY campana
+      ORDER BY bool_or(coalesce(es_anuncio, false)) DESC, count(*) DESC`,
+    [String(dias)]
+  );
+}
+
+// Otras charlas de la misma persona (mismo telefono).
+export async function otrasCharlas(lead) {
+  return q(
+    `SELECT id, etapa, creado_en FROM hestia.leads
+      WHERE id <> $1 AND hestia.tel_clave(telefono) IS NOT NULL
+        AND hestia.tel_clave(telefono) = hestia.tel_clave($2)
+      ORDER BY creado_en DESC`,
+    [lead.id, lead.telefono]
+  );
+}
+
+// ---- Tareas ----
+export async function tareasDe(leadId) {
+  return q(
+    `SELECT id, texto, to_char(vence, 'YYYY-MM-DD') AS vence, hecha_en, autor, (vence < ${HOY_AR}) AS vencida, (vence = ${HOY_AR}) AS hoy
+       FROM hestia.lead_tareas WHERE lead_id = $1
+      ORDER BY (hecha_en IS NOT NULL), vence, id`,
+    [leadId]
+  );
+}
+
+// Pendientes de todos los leads, con el nombre. dias: cuantos dias hacia adelante mostrar.
+export async function listarTareas({ dias = 14 } = {}) {
+  return q(
+    `SELECT t.id, t.texto, to_char(t.vence, 'YYYY-MM-DD') AS vence, t.autor, t.lead_id,
+            coalesce(l.nombre, l.telefono, 'Sin nombre') AS lead_nombre, l.empresa, l.etapa,
+            (t.vence < ${HOY_AR}) AS vencida, (t.vence = ${HOY_AR}) AS hoy
+       FROM hestia.lead_tareas t JOIN hestia.leads l ON l.id = t.lead_id
+      WHERE t.hecha_en IS NULL AND t.vence <= ${HOY_AR} + $1::int
+      ORDER BY t.vence, t.id`,
+    [dias]
+  );
+}
+
+// Para el aviso del menu: pendientes vencidas o de hoy.
+export async function contarTareasHoy() {
+  const [r] = await q(`SELECT count(*)::int AS n FROM hestia.lead_tareas WHERE hecha_en IS NULL AND vence <= ${HOY_AR}`);
+  return r?.n ?? 0;
+}

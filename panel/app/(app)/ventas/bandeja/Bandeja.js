@@ -1,0 +1,238 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { enviarMensaje, pausarAgente, retomarAgente } from '@/lib/leads-actions';
+import { fmtHora, fmtDia, diaKey, fmtFecha } from '@/lib/format';
+import Semaforo from '../Semaforo';
+
+const CADA_MS = 5000;
+const TITULO = 'Bandeja · Ingeref';
+
+function cuando(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return diaKey(d) === diaKey(new Date()) ? fmtHora(d) : fmtFecha(d).slice(0, 5);
+}
+
+export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciales, estadoInicial, etapaLabels, lineaLabels, filtros = {}, configurada, manual }) {
+  const [lista, setLista] = useState(listaInicial);
+  const [mensajes, setMensajes] = useState(mensajesIniciales);
+  const [estado, setEstado] = useState(estadoInicial);
+  const [texto, setTexto] = useState('');
+  const [busca, setBusca] = useState('');
+  const [error, setError] = useState('');
+  const [enviando, startEnvio] = useTransition();
+  const [, startPausa] = useTransition();
+  const scrollRef = useRef(null);
+  const ultimoId = useRef(mensajesIniciales.at(-1)?.id || 0);
+
+  const refrescar = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams();
+      if (leadId) { qs.set('lead', leadId); qs.set('despues', ultimoId.current); }
+      if (filtros.linea) qs.set('linea', filtros.linea);
+      if (filtros.asignado) qs.set('asignado', filtros.asignado);
+      const r = await fetch(`/api/ventas/bandeja?${qs}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      setLista(d.lista || []);
+      if (d.chat && d.chat.leadId === leadId) {
+        setEstado(d.chat.estado);
+        if (d.chat.mensajes?.length) {
+          setMensajes((prev) => {
+            const vistos = new Set(prev.map((m) => m.id));
+            const nuevos = d.chat.mensajes.filter((m) => !vistos.has(m.id));
+            return nuevos.length ? [...prev, ...nuevos] : prev;
+          });
+          ultimoId.current = Math.max(ultimoId.current, ...d.chat.mensajes.map((m) => m.id));
+        }
+      }
+    } catch { /* sin red: se reintenta en el proximo ciclo */ }
+  }, [leadId, filtros.linea, filtros.asignado]);
+
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) refrescar(); }, CADA_MS);
+    const alVolver = () => { if (!document.hidden) refrescar(); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', alVolver); };
+  }, [refrescar]);
+
+  // Mensajes sin leer en el titulo de la pestaña.
+  useEffect(() => {
+    const n = lista.reduce((a, l) => a + (l.id === leadId ? 0 : l.sin_leer || 0), 0);
+    document.title = n ? `(${n}) ${TITULO}` : TITULO;
+    return () => { document.title = 'Ingeref'; };
+  }, [lista, leadId]);
+
+  // Baja sola al llegar mensajes, salvo que estes leyendo mas arriba.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
+  }, [mensajes]);
+  useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [leadId]);
+
+  function enviar(e) {
+    e?.preventDefault();
+    const t = texto.trim();
+    if (!t || enviando) return;
+    setError('');
+    startEnvio(async () => {
+      const r = await enviarMensaje(leadId, t);
+      if (r?.ok) {
+        setTexto('');
+        if (r.aviso) setError(r.aviso);
+        await refrescar();
+      } else {
+        setError(r?.error || 'No se pudo mandar.');
+        if (r?.fueraDeVentana) await refrescar();
+      }
+    });
+  }
+
+  function pausa(horas) {
+    startPausa(async () => {
+      const r = horas === 'retomar' ? await retomarAgente(leadId) : await pausarAgente(leadId, horas);
+      if (r?.error) setError(r.error);
+      await refrescar();
+    });
+  }
+
+  const b = busca.trim().toLowerCase();
+  const bDig = b.replace(/\D/g, '');
+  const visibles = !b ? lista : lista.filter((l) =>
+    [l.nombre, l.empresa, l.telefono, l.ultimo_texto].some((v) => (v || '').toLowerCase().includes(b)) ||
+    (bDig.length >= 3 && (l.telefono || '').replace(/\D/g, '').includes(bDig)));
+
+  const actual = lista.find((l) => l.id === leadId);
+  const pausado = estado && (estado.pausaIndefinida || estado.pausaHasta);
+  const ventana = estado?.ventanaAbierta;
+  let ultimoDia = null;
+
+  return (
+    <>
+      <nav className="bandeja-lista card" aria-label="Charlas">
+        <div className="bj-busca">
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nombre, teléfono o texto" aria-label="Buscar charla" />
+        </div>
+        {lista.length === 0 && <p className="empty" style={{ padding: 16 }}>Todavía no hay charlas.</p>}
+        {lista.length > 0 && visibles.length === 0 && <p className="empty" style={{ padding: 16 }}>Nada coincide.</p>}
+        {visibles.map((l) => (
+          <Link
+            key={l.id}
+            href={`/ventas/bandeja?${new URLSearchParams({ ...filtros, lead: l.id })}`}
+            className={`bj-item${l.id === leadId ? ' activo' : ''}`}
+            aria-current={l.id === leadId ? 'true' : undefined}
+          >
+            <div className="bj-top">
+              <strong className="bj-nombre">{l.nombre || l.telefono || 'Sin nombre'}</strong>
+              <span className="bj-hora">{cuando(l.ultimo_ts)}</span>
+            </div>
+            <div className="bj-medio">
+              <span className="bj-prev">{l.ultima_direccion === 'saliente' ? 'Vos/Agente: ' : ''}{l.ultimo_texto}</span>
+              {l.sin_leer > 0 && l.id !== leadId && <span className="bj-badge">{l.sin_leer}</span>}
+            </div>
+            <span className="bj-etapa">
+              {l.canal === 'instagram' ? 'IG' : 'WA'}
+              {l.linea ? ` · ${lineaLabels[l.linea]}` : ''} · {etapaLabels[l.etapa] || l.etapa}
+              {l.asignado_nombre ? ` · ${l.asignado_nombre}` : ' · sin asignar'}
+              {l.sem?.color && <> · <Semaforo s={l.sem} corto /></>}
+            </span>
+          </Link>
+        ))}
+      </nav>
+
+      <section className="bandeja-chat card" aria-label="Conversación">
+        {!leadId ? (
+          <p className="empty" style={{ padding: 16 }}>
+            {manual ? 'Lead cargado a mano: no tiene charla de WhatsApp ni de Instagram.' : 'Elegí una charla.'}
+          </p>
+        ) : (
+          <>
+            <header className="bj-chat-head">
+              <div>
+                <strong>{nombre}</strong>
+                {actual?.sem?.color && <div><Semaforo s={actual.sem} /></div>}
+              </div>
+              <div className="bj-agente">
+                {pausado ? (
+                  <>
+                    <span className="badge" title={estado.corte ? 'El agente mandó un cierre y no vuelve a responder en esta charla.' : undefined}>
+                      {estado.corte
+                        ? `Cortada: ${estado.corte}`
+                        : <>Agente en pausa{estado.pausaIndefinida ? '' : ` hasta las ${fmtHora(estado.pausaHasta)}`}</>}
+                    </span>
+                    <button type="button" className="small" onClick={() => pausa('retomar')}>Retomar agente</button>
+                  </>
+                ) : (
+                  <>
+                    <span className="badge ok">Agente activo</span>
+                    <button type="button" className="small" onClick={() => pausa(12)}>Pausar 12 h</button>
+                    <button type="button" className="small" onClick={() => pausa(null)}>Pausar hasta retomarlo</button>
+                  </>
+                )}
+              </div>
+            </header>
+
+            <div className="chat-scroll bj-scroll" ref={scrollRef}>
+              {mensajes.length === 0 && <p className="empty">Todavía no hay mensajes guardados de esta charla.</p>}
+              {mensajes.map((m) => {
+                const k = diaKey(m.ts);
+                const mostrarDia = k !== ultimoDia;
+                ultimoDia = k;
+                const saliente = m.direccion === 'saliente';
+                const quien = saliente ? (m.usuario || 'Agente') : nombre;
+                return (
+                  <div key={m.id} style={{ display: 'contents' }}>
+                    {mostrarDia && <div className="msg-dia">{fmtDia(m.ts)}</div>}
+                    <div className={`msg ${saliente ? 'out' : 'in'}${saliente && m.usuario ? ' humano' : ''}`}>
+                      <div className="msg-quien">{quien} · {fmtHora(m.ts)}</div>
+                      {m.media_tipo === 'image' && m.media_id && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <a href={`/api/media/${m.id}`} target="_blank" rel="noopener noreferrer"><img className="msg-foto" src={`/api/media/${m.id}`} alt="Foto enviada por el cliente" loading="lazy" /></a>
+                      )}
+                      {m.media_tipo === 'audio' && m.media_id && <audio controls preload="none" src={`/api/media/${m.id}`} />}
+                      {(m.texto || !m.media_id) && <div className="msg-texto">{m.texto || '(sin texto)'}</div>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form className="bj-caja" onSubmit={enviar}>
+              {!configurada ? (
+                <p className="sub" style={{ margin: 0 }}>Falta cargar META_TOKEN en Railway para contestar desde acá.</p>
+              ) : !ventana ? (
+                <p className="sub" style={{ margin: 0 }}>
+                  Pasaron más de 24 h desde el último mensaje del cliente: Meta no deja escribir libre.
+                  Para retomar, llamalo o escribile desde el celular.
+                </p>
+              ) : (
+                <>
+                  <textarea
+                    value={texto}
+                    onChange={(e) => setTexto(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) enviar(e); }}
+                    rows={2}
+                    maxLength={4096}
+                    placeholder="Escribí tu respuesta. Enter envía, Shift+Enter baja de línea."
+                    aria-label="Respuesta"
+                    disabled={enviando}
+                  />
+                  <button className="primary" disabled={enviando || !texto.trim()}>{enviando ? 'Enviando…' : 'Enviar'}</button>
+                </>
+              )}
+              {error && <p className="msg-error" style={{ fontSize: 13, margin: 0, flexBasis: '100%' }}>{error}</p>}
+              {configurada && ventana && !error && (
+                <p className="nota-meta" style={{ margin: 0, flexBasis: '100%' }}>
+                  Al contestar, el agente se pausa 12 h en esta charla. Se puede escribir libre hasta el {fmtFecha(estado.ventanaCierra)}.
+                </p>
+              )}
+            </form>
+          </>
+        )}
+      </section>
+    </>
+  );
+}

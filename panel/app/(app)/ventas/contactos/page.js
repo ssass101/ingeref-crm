@@ -1,0 +1,131 @@
+import Link from 'next/link';
+import { requireEquipo } from '@/lib/auth';
+import { ETAPAS, ETAPA_LABEL, listarContactos, campanasConLeads, resumenPorCampana } from '@/lib/leads';
+import { fmtFecha } from '@/lib/format';
+import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { estadosRespuesta } from '@/lib/alertas';
+import Semaforo from '../Semaforo';
+
+export const dynamic = 'force-dynamic';
+
+const ORIGENES = [['', 'Todos los orígenes'], ['anuncio', 'Anuncio'], ['organico', 'Orgánico'], ['manual', 'Cargado a mano']];
+
+function origenDe(c) {
+  if (c.origen === 'manual') return 'A mano';
+  if (c.origen_tipo === 'ad') return c.campana ? `Anuncio · ${c.campana}` : 'Anuncio';
+  if (c.origen_tipo) return 'Orgánico';
+  return '—';
+}
+
+// Lista de contactos: una fila por persona (las charlas del mismo teléfono se juntan).
+export default async function Contactos({ searchParams }) {
+  await requireEquipo();
+  const sp = await searchParams;
+  const filtros = { q: sp.q || '', etapa: sp.etapa || '', origen: sp.origen || '', campana: sp.campana || '', linea: sp.linea || '' };
+  const [contactos, campanas, resumen] = await Promise.all([listarContactos(filtros), campanasConLeads(), resumenPorCampana()]);
+  const est = contactos.length ? await estadosRespuesta(contactos.map((c) => c.id)) : {};
+  const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v)).toString();
+
+  return (
+    <>
+      <div className="spread">
+        <div>
+          <h1>Contactos</h1>
+          <p className="sub">Todas las personas que escribieron o cargaste a mano. Si alguien escribió más de una vez, aparece una sola vez.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small">Exportar CSV</a>
+          <Link href="/ventas/nuevo" className="btn small primary">Cargar contacto</Link>
+        </div>
+      </div>
+
+      <form className="filtros-contactos" method="get">
+        <input type="search" name="q" defaultValue={filtros.q} placeholder="Buscar por nombre, teléfono, empresa o zona" aria-label="Buscar" />
+        <select name="etapa" defaultValue={filtros.etapa} aria-label="Etapa">
+          <option value="">Todas las etapas</option>
+          {ETAPAS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
+        </select>
+        <select name="linea" defaultValue={filtros.linea} aria-label="Línea">
+          <option value="">Todas las líneas</option>
+          {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}
+        </select>
+        <select name="origen" defaultValue={filtros.origen} aria-label="Origen">
+          {ORIGENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+        {campanas.length > 0 && (
+          <select name="campana" defaultValue={filtros.campana} aria-label="Campaña">
+            <option value="">Todas las campañas</option>
+            {campanas.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
+        <button className="small">Filtrar</button>
+        {qs && <Link href="/ventas/contactos" className="small">Limpiar</Link>}
+      </form>
+
+      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th><th>Teléfono</th><th>Empresa</th><th>Zona</th><th>Línea</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta</th><th>Tareas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {contactos.length === 0 && (
+              <tr><td colSpan={10} className="empty">{qs ? 'Nada coincide con la búsqueda.' : 'Todavía no hay contactos.'}</td></tr>
+            )}
+            {contactos.map((c) => (
+              <tr key={c.id}>
+                <td>
+                  <Link href={`/ventas/bandeja?lead=${c.id}`}>{c.nombre || 'Sin nombre'}</Link>
+                  {c.charlas > 1 && <span className="nota-meta"> · {c.charlas} charlas</span>}
+                </td>
+                <td style={{ whiteSpace: 'nowrap' }}>{c.telefono || '—'}</td>
+                <td>{c.empresa || '—'}</td>
+                <td>{c.ciudad || '—'}</td>
+                <td>{LINEA_LABEL[c.linea] || '—'}</td>
+                <td><span className="badge">{ETAPA_LABEL[c.etapa] || c.etapa}</span></td>
+                <td title={[c.conjunto && `Conjunto: ${c.conjunto}`, c.anuncio && `Anuncio: ${c.anuncio}`].filter(Boolean).join('\n') || undefined}>{origenDe(c)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtFecha(c.ultimo_contacto)}</td>
+                <td>{est[c.id]?.color ? <Semaforo s={est[c.id]} corto /> : est[c.id]?.primerContacto ? <span className="nota-meta">Contactado {fmtFecha(est[c.id].primerContacto)}</span> : ''}</td>
+                <td>{c.tareas > 0 ? c.tareas : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="sub" style={{ fontSize: 12, marginTop: 8 }}>{contactos.length} {contactos.length === 1 ? 'contacto' : 'contactos'}.</p>
+
+      {resumen.length > 0 && (
+        <>
+          <h2 className="bloque" style={{ marginTop: 24 }}>Por campaña <span>últimos 90 días · cuántos leads trajo cada una y hasta dónde llegaron</span></h2>
+          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+            <table className="resumen-campanas">
+              <thead>
+                <tr><th>Origen</th><th className="n">Leads</th><th className="n">Calificados</th><th className="n">Visita o reunión</th><th className="n">Presupuesto</th><th className="n">Ganados</th></tr>
+              </thead>
+              <tbody>
+                {resumen.map((r) => (
+                  <tr key={r.campana}>
+                    <td>
+                      {r.es_anuncio && r.campana !== 'Anuncio sin nombre'
+                        ? <Link href={`/ventas/contactos?campana=${encodeURIComponent(r.campana)}`}>{r.campana}</Link>
+                        : r.campana}
+                    </td>
+                    <td className="n">{r.leads}</td>
+                    <td className="n">{r.calificados}{r.leads ? <span className="nota-meta"> · {Math.round((100 * r.calificados) / r.leads)}%</span> : null}</td>
+                    <td className="n">{r.visitas}</td>
+                    <td className="n">{r.presupuestos}</td>
+                    <td className="n">{r.ganados}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="sub" style={{ fontSize: 12, marginTop: 8 }}>
+            Cuenta un lead como Calificado, Visita, etc. si llegó a esa etapa aunque después haya avanzado o se haya perdido. Cada charla es un lead.
+          </p>
+        </>
+      )}
+    </>
+  );
+}

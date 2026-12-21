@@ -1,0 +1,82 @@
+{
+  "name": "Ingeref - Alerta de errores",
+  "nodes": [
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Armar alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const e = $json.execution || {};\nconst w = $json.workflow || {};\nconst err = e.error || {};\nconst esc = s => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));\nconst motivo = esc(err.description || err.message || 'sin detalle');\nconst nodo = esc(e.lastNodeExecuted || (err.node && err.node.name) || 'desconocido');\nconst hora = new Date().toLocaleString('es-AR', {timeZone:'America/Argentina/Buenos_Aires'});\nconst html = '<div style=\"font-family:Arial,sans-serif;max-width:520px\"><h2 style=\"color:#b42318\">Falló el agente de Ingeref</h2>'\n + '<p><b>Workflow:</b> ' + esc(w.name) + '<br><b>Nodo:</b> ' + nodo + '<br><b>Hora:</b> ' + hora + '</p>'\n + '<p><b>Motivo:</b><br>' + motivo + '</p>'\n + '<p>Mientras esto siga fallando, los leads pueden quedar sin respuesta.</p>'\n + (e.url ? '<p><a href=\"' + esc(e.url) + '\">Ver la ejecución en n8n</a></p>' : '')\n + '</div>';\nreturn [{ json: { para: 'ssassone@gmail.com', asunto: 'ALERTA Hestia: falló ' + nodo, html } }];"
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Enviar alerta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: \"Canvas Avisos <avisos@canvasde.com>\", to: [$json.para], subject: $json.asunto, html: $json.html }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "BxIGplnVRkNYothO",
+          "name": "Resend API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Armar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar alerta": {
+      "main": [
+        [
+          {
+            "node": "Enviar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
