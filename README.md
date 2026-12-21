@@ -93,18 +93,7 @@ Credencial de Postgres: al importar, asignar la credencial "Ingeref DB" (la mism
 
 ## Despliegue en Railway
 
-Un proyecto de Railway con tres servicios:
-
-1. **Postgres** (plugin de Railway).
-2. **panel**: desde este repo, carpeta raíz `panel`, `npm run build` / `npm start`. Variables del
-   panel (arriba) con `DATABASE_URL` apuntando al Postgres. Dominio: `crm.<dominio de Ingeref>`
-   (CNAME en el DNS de Ingeref).
-3. **n8n**: imagen oficial `n8nio/n8n`, con su propia base (puede ser otra base en el mismo
-   Postgres) y las variables de arriba. Dominio: `n8n.<dominio de Ingeref>`; la URL del webhook
-   para Meta queda `https://n8n.<dominio>/webhook/meta`.
-
-Orden: Postgres → panel (crea el esquema) → cargar `hestia.cuentas` → n8n e importar workflows →
-suscribir el webhook en la app de Meta (campos `messages` de WhatsApp e Instagram).
+Ver [docs/railway.md](docs/railway.md): servicios, variables y orden.
 
 ## Probar en local
 
