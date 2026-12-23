@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { moverEtapa } from '@/lib/leads-actions';
 import Semaforo from './Semaforo';
+import Filtros from './Filtros';
+import Icono from '../../Icono';
+import Ayuda from '../Ayuda';
+import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 
 const fmtCorto = (iso) => {
   if (!iso) return '';
@@ -20,7 +24,7 @@ const fmtCorto = (iso) => {
 // Tablero por etapas. En la compu se arrastra; en el celular (o con teclado) se usa el
 // selector "Mover a" de cada tarjeta. El cambio se ve al instante y se confirma con el servidor;
 // si falla, la tarjeta vuelve a su lugar y se muestra el error.
-export default function Tablero({ etapas, tarjetas }) {
+export default function Tablero({ etapas, tarjetas, filtros, usuarios }) {
   const router = useRouter();
   const [items, setItems] = useState(tarjetas);
   const [arrastrando, setArrastrando] = useState(null);
@@ -55,14 +59,18 @@ export default function Tablero({ etapas, tarjetas }) {
 
   return (
     <>
-      <input
-        type="search"
-        className="kb-busca"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        placeholder="Buscar en el tablero: nombre, teléfono o empresa"
-        aria-label="Buscar en el tablero"
-      />
+      <Filtros base="/ventas" filtros={filtros} usuarios={usuarios}>
+        <div className="filtro filtro-busca">
+          <div className="filtro-tit"><label htmlFor="buscar-tablero">Buscar</label></div>
+          <input
+            id="buscar-tablero"
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Nombre, teléfono o empresa"
+          />
+        </div>
+      </Filtros>
       {error && <p className="msg-error" role="alert">{error}</p>}
       <div className="kanban" aria-label="Embudo de ventas">
         {etapas.map((e) => {
@@ -81,8 +89,8 @@ export default function Tablero({ etapas, tarjetas }) {
                 setArrastrando(null);
               }}
             >
-              <header className="kb-head">
-                <span>{e.label}</span>
+              <header className="kb-head" data-ayuda={AYUDA_ETAPA[e.key]}>
+                <span className="kb-tit"><Icono nombre={e.key} size={15} />{e.label}<Ayuda tema={`la etapa ${e.label}`} texto={AYUDA_ETAPA[e.key]} /></span>
                 <span className="kb-n">{lista.length}</span>
               </header>
               <div className="kb-lista">
@@ -108,16 +116,17 @@ export default function Tablero({ etapas, tarjetas }) {
                     </Link>
                     <div className="kb-pie">
                       {t.origen === 'anuncio' ? (
-                        <span className="badge anuncio kb-campana" title={t.campana ? `Campaña: ${t.campana}` : 'Vino de un anuncio'}>
+                        <span className="badge anuncio kb-campana" data-ayuda={t.campana ? `Llegó por la campaña «${t.campana}».` : AYUDA.origenAnuncio}>
                           {t.campana || 'Anuncio'}
                         </span>
                       )
-                        : t.origen === 'organico' ? <span className="badge organico">Orgánico</span> : null}
-                      <span className="kb-dias" title="Días en esta etapa">{t.diasEnEtapa} d</span>
+                        : t.origen === 'organico' ? <span className="badge organico" data-ayuda={AYUDA.origenOrganico}>Orgánico</span> : null}
+                      <span className="kb-dias" data-ayuda={AYUDA.dias}>{t.diasEnEtapa} d</span>
                       <label className="sr-only" htmlFor={`mover-${t.id}`}>Mover a</label>
                       <select
                         id={`mover-${t.id}`}
                         className="kb-mover"
+                        data-ayuda={AYUDA.moverA}
                         value={t.etapa}
                         onChange={(ev) => mover(t.id, ev.target.value)}
                       >
@@ -126,7 +135,12 @@ export default function Tablero({ etapas, tarjetas }) {
                     </div>
                   </article>
                 ))}
-                {lista.length === 0 && <div className="kb-vacio">Sin leads</div>}
+                {lista.length === 0 && (
+                  <div className="kb-vacio">
+                    <Icono nombre={e.key} size={22} />
+                    {b ? 'Nada coincide con la búsqueda.' : AYUDA_ETAPA[e.key]}
+                  </div>
+                )}
               </div>
             </section>
           );

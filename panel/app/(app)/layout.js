@@ -1,9 +1,13 @@
 import Link from 'next/link';
-import { requireUser, falta2fa, getPausaGlobal } from '@/lib/auth';
+import { requireUser, falta2fa, getPausaGlobal, tutorialPendiente } from '@/lib/auth';
 import { logout, pausarTodo, reanudarTodo } from '@/lib/actions';
 import ThemeSelect from '../ThemeSelect';
 import PieLegal from '../PieLegal';
 import NavLink from './NavLink';
+import Icono from '../Icono';
+import GloboAyuda from './GloboAyuda';
+import Tutorial from './Tutorial';
+import { AYUDA } from '@/lib/ayudas';
 import { contarTareasHoy } from '@/lib/leads';
 import PausarBoton from './PausarBoton';
 import Seguridad2FA from './cuenta/Seguridad2FA';
@@ -31,24 +35,29 @@ export default async function AppLayout({ children }) {
   // Aviso de tareas para hoy o vencidas (si falla, el menu sigue andando).
   const tareasHoy = await contarTareasHoy().catch(() => 0);
 
+  const verTutorial = await tutorialPendiente(user.id);
+
   return (
     <div className="shell">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" precedence="default" />
       <aside className="sidebar" aria-label="Navegación principal">
-        <Link href="/" className="brand"><span>Ingeref</span></Link>
+        <Link href="/" className="marca"><img src="/ingeref-logo-blanco.png" alt="Ingeref Termomecánica" width={401} height={191} /></Link>
         <nav className="side-nav">
-          <NavLink href="/ventas/bandeja">Bandeja</NavLink>
-          <NavLink href="/ventas" exclude={['/ventas/bandeja', '/ventas/contactos', '/ventas/tareas']}>Embudo</NavLink>
-          <NavLink href="/ventas/contactos">Contactos</NavLink>
-          <NavLink href="/ventas/tareas">Tareas{tareasHoy > 0 && <span className="nav-badge" title="Para hoy o vencidas">{tareasHoy}</span>}</NavLink>
+          <NavLink href="/ventas/bandeja" tour="bandeja" icono="bandeja" ayuda={AYUDA.bandeja}>Bandeja</NavLink>
+          <NavLink href="/ventas" exclude={['/ventas/bandeja', '/ventas/contactos', '/ventas/tareas']} tour="embudo" icono="embudo" ayuda={AYUDA.embudo}>Embudo</NavLink>
+          <NavLink href="/ventas/contactos" tour="contactos" icono="contactos" ayuda={AYUDA.contactos}>Contactos</NavLink>
+          <NavLink href="/ventas/tareas" tour="tareas" icono="tareas" ayuda={AYUDA.tareas}>Tareas{tareasHoy > 0 && <span className="nav-badge">{tareasHoy}</span>}</NavLink>
           {esAdmin && (
             <>
               <div className="side-label">Administración</div>
-              <NavLink href="/admin/usuarios">Usuarios</NavLink>
+              <NavLink href="/admin/usuarios" tour="usuarios" icono="usuarios" ayuda={AYUDA.usuarios}>Usuarios</NavLink>
             </>
           )}
         </nav>
-        <PieLegal />
+        <div className="pie-lateral">
+          <Tutorial abrirAlInicio={verTutorial} />
+          <PieLegal />
+        </div>
       </aside>
       <div className="main">
         <header className="topbar">
@@ -58,7 +67,7 @@ export default async function AppLayout({ children }) {
                 <PausarBoton
                   action={pausarTodo}
                   label="Pausar agentes"
-                  title="Pausa de emergencia: los dos agentes dejan de responder ya"
+                  ayuda={AYUDA.pausarAgentes}
                   pregunta="¿Pausar los dos agentes?"
                   confirmar="Sí"
                   cancelar="No"
@@ -66,9 +75,9 @@ export default async function AppLayout({ children }) {
               )}
               <ThemeSelect />
               <span className="sep" aria-hidden="true" />
-              <Link href="/cuenta" className="who" title="Mi cuenta">{user.nombre || user.email}</Link>
+              <Link href="/cuenta" className="who" data-ayuda={AYUDA.cuenta}><Icono nombre="cuenta" size={15} />{user.nombre || user.email}</Link>
               <form action={logout}>
-                <button className="small">Salir</button>
+                <button className="small"><Icono nombre="salir" size={14} />Salir</button>
               </form>
             </div>
           </div>
@@ -81,13 +90,14 @@ export default async function AppLayout({ children }) {
             </div>
             {esAdmin && (
               <form action={reanudarTodo}>
-                <button className="small">Reanudar</button>
+                <button className="small"><Icono nombre="reanudar" size={14} />Reanudar</button>
               </form>
             )}
           </div>
         )}
         <main className="content"><div className="container">{children}</div></main>
       </div>
+      <GloboAyuda />
     </div>
   );
 }

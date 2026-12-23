@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
-import Filtros from './Filtros';
+import Icono from '../../Icono';
 import Tablero from './Tablero';
+import { AYUDA } from '@/lib/ayudas';
 import { estadosRespuesta } from '@/lib/alertas';
 
 export const dynamic = 'force-dynamic';
@@ -48,16 +49,12 @@ export default async function Ventas({ searchParams }) {
         <div>
           <h1>Embudo</h1>
           <p className="sub">
-            Contactos de las tres líneas. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
+            Contactos de las tres líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
           </p>
         </div>
-        <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
-          <Link href="/ventas/nuevo" className="btn small primary">Cargar contacto</Link>
-          <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} />
-        </div>
+        <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
       </div>
-
-      <Tablero etapas={ETAPAS} tarjetas={tarjetas} />
+      <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} />
 
       <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
         En rojo: sin movimiento hace más de {QUIETO_HORAS / 24} días.{' '}

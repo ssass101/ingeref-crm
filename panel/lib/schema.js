@@ -24,6 +24,8 @@ export async function migrarBase(q) {
     totp_last_step bigint,
     created_at timestamptz NOT NULL DEFAULT now()
   )`);
+  // Cuándo se le mostró el tutorial. NULL = todavía no lo vio: se abre solo al entrar.
+  await q('ALTER TABLE hestia.usuarios ADD COLUMN IF NOT EXISTS tutorial_visto_en timestamptz');
   await q('CREATE UNIQUE INDEX IF NOT EXISTS usuarios_email_idx ON hestia.usuarios (lower(email))');
 
   await q(`CREATE TABLE IF NOT EXISTS hestia.password_resets (

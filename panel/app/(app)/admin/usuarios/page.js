@@ -4,6 +4,8 @@ import { alternarUsuario, resetear2FA } from '@/lib/actions';
 import { ROL_LABEL } from '@/lib/auth';
 import { fmtFecha } from '@/lib/format';
 import { NuevoUsuarioForm, CambiarPasswordForm, LineasForm } from './Forms';
+import Ayuda from '../../Ayuda';
+import { AYUDA } from '@/lib/ayudas';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,18 +19,18 @@ export default async function Usuarios() {
   return (
     <>
       <h1>Usuarios</h1>
-      <p className="sub">Quién entra al CRM. El equipo de Ingeref ve todos los contactos; la agencia además administra usuarios y pausa los agentes. Los avisos por mail (contacto calificado, sin respuesta, resumen diario) le llegan a cada usuario según las líneas marcadas.</p>
+      <p className="sub">Quién entra al CRM. El equipo de Ingeref ve todos los contactos; la agencia además administra usuarios y pausa los agentes. Los avisos por mail (contacto calificado, sin respuesta, resumen diario) le llegan a cada usuario según las líneas de negocio marcadas.</p>
 
       <div className="card table-wrap" style={{ padding: 0 }}>
         <table>
           <thead>
             <tr>
               <th>Usuario</th>
-              <th>Rol</th>
-              <th>Avisos de</th>
+              <th>Rol<Ayuda tema="el rol" texto={AYUDA.rol} /></th>
+              <th>Avisos de<Ayuda tema="la columna Avisos" texto={AYUDA.avisos} /></th>
               <th>Estado</th>
               <th>Alta</th>
-              <th>2FA</th>
+              <th>2FA<Ayuda tema="la verificación en dos pasos" texto={AYUDA.dosPasos} /></th>
               <th>Contraseña</th>
               <th></th>
             </tr>

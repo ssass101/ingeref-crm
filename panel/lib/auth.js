@@ -142,6 +142,17 @@ export const getPausaGlobal = cache(async () => {
   }
 });
 
+// ¿Hay que abrirle el tutorial a este usuario? Va aparte de getUser a proposito: si la columna
+// no esta (migracion fallida), se pierde el tutorial y no el ingreso.
+export async function tutorialPendiente(userId) {
+  try {
+    const [u] = await q('SELECT tutorial_visto_en FROM hestia.usuarios WHERE id = $1', [userId]);
+    return Boolean(u) && !u.tutorial_visto_en;
+  } catch {
+    return false;
+  }
+}
+
 // ¿El link de recuperacion sigue vigente? (no consume el token)
 export async function tokenRecuperacionValido(token) {
   if (typeof token !== 'string' || token.length < 20) return false;

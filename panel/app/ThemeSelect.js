@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Icono from './Icono';
+import { AYUDA } from '@/lib/ayudas';
 
 const KEY = 'ingeref_theme';
+
+const OPCIONES = [['light', 'Claro', 'claro'], ['dark', 'Oscuro', 'oscuro'], ['auto', 'Auto', 'auto']];
 
 function aplicar(valor) {
   const el = document.documentElement;
@@ -11,17 +15,16 @@ function aplicar(valor) {
 }
 
 export default function ThemeSelect() {
-  const [valor, setValor] = useState('auto');
+  // null hasta leer lo guardado: así no se marca una opción equivocada al cargar.
+  const [valor, setValor] = useState(null);
 
   useEffect(() => {
-    try {
-      const guardado = localStorage.getItem(KEY);
-      if (guardado === 'light' || guardado === 'dark') setValor(guardado);
-    } catch {}
+    let guardado = null;
+    try { guardado = localStorage.getItem(KEY); } catch {}
+    setValor(guardado === 'light' || guardado === 'dark' ? guardado : 'auto');
   }, []);
 
-  function cambiar(e) {
-    const v = e.target.value;
+  function cambiar(v) {
     setValor(v);
     aplicar(v);
     try {
@@ -31,13 +34,12 @@ export default function ThemeSelect() {
   }
 
   return (
-    <label className="field-inline">
-      <span className="sr-only">Tema</span>
-      <select value={valor} onChange={cambiar} aria-label="Tema de color" title="Tema de color">
-        <option value="auto">Auto</option>
-        <option value="light">Claro</option>
-        <option value="dark">Oscuro</option>
-      </select>
-    </label>
+    <div className="tema" role="group" aria-label="Tema de color" data-tour="tema" data-ayuda={AYUDA.tema}>
+      {OPCIONES.map(([v, texto, icono]) => (
+        <button key={v} type="button" aria-pressed={valor === v} onClick={() => cambiar(v)}>
+          <Icono nombre={icono} size={14} />{texto}
+        </button>
+      ))}
+    </div>
   );
 }
