@@ -3,7 +3,6 @@ import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 import Icono from '../../Icono';
-import Filtros from './Filtros';
 import Tablero from './Tablero';
 import { AYUDA } from '@/lib/ayudas';
 import { estadosRespuesta } from '@/lib/alertas';
@@ -55,9 +54,7 @@ export default async function Ventas({ searchParams }) {
         </div>
         <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
       </div>
-      <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} />
-
-      <Tablero etapas={ETAPAS} tarjetas={tarjetas} />
+      <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} />
 
       <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
         En rojo: sin movimiento hace más de {QUIETO_HORAS / 24} días.{' '}

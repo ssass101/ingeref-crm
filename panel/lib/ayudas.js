@@ -16,7 +16,7 @@ export const AYUDA = {
 
   // Filtros
   filtroLinea: 'Muestra solo los contactos de una línea: Climatización, Refrigeración CO2 o Instalación hogar. La línea la pone el agente según la charla y se corrige en Datos.',
-  filtroAsignado: 'Muestra los contactos según quién los atiende. «Míos» son los tuyos y «Sin asignar», los que todavía no tomó nadie.',
+  filtroAsignado: 'Muestra los contactos según quién los atiende. «Asignados a mí» son los tuyos y «Sin asignar», los que todavía no tomó nadie.',
   cargarContacto: 'Para sumar a mano a alguien que llegó por otro lado: una llamada, un mail o una recomendación. Queda asignado a vos.',
 
   // Tarjetas del embudo
