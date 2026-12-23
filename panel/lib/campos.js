@@ -19,17 +19,18 @@ export const MODO_LABEL = {
 };
 
 // Más preguntas que estas alargan la charla y el cliente la abandona: la pantalla avisa.
-export const PREGUNTAS_RECOMENDADAS = 5;
+export const PREGUNTAS_RECOMENDADAS = 6;
 
-// fijo: está siempre, en todos los embudos, y no se puede apagar.
+// fijo: se pide siempre, en todos los embudos, y no se puede apagar. Obligatorio es pedirlo, no que
+// el cliente lo dé: si no quiere, queda anotado (contactos.rechazos) y la charla sigue.
 export const CATALOGO = [
-  { clave: 'nombre', nombre: 'Nombre y apellido', ambito: 'contacto', tipo: 'texto', fijo: true, instruccion: 'Cómo se llama la persona que escribe.' },
+  { clave: 'nombre', nombre: 'Nombre y apellido', ambito: 'contacto', tipo: 'texto', fijo: true, instruccion: 'Nombre completo de la persona que escribe.' },
   { clave: 'telefono', nombre: 'Celular', ambito: 'contacto', tipo: 'texto', fijo: true, instruccion: 'Celular de la persona. Por WhatsApp ya lo tenemos: pedilo solo si escribe por Instagram.' },
+  { clave: 'email', nombre: 'Correo', ambito: 'contacto', tipo: 'texto', fijo: true, instruccion: 'Dirección de correo.' },
   { clave: 'necesidad', nombre: 'Qué necesita', ambito: 'oportunidad', tipo: 'texto', fijo: true, instruccion: 'Qué pide o qué problema tiene, en una frase corta.' },
 
   { clave: 'zona', nombre: 'Zona', ambito: 'contacto', tipo: 'texto', instruccion: 'Barrio, localidad o provincia del trabajo.' },
   { clave: 'direccion', nombre: 'Dirección', ambito: 'contacto', tipo: 'texto', instruccion: 'Calle y número del lugar del trabajo.' },
-  { clave: 'email', nombre: 'Email', ambito: 'contacto', tipo: 'texto', instruccion: 'Dirección de correo.' },
   { clave: 'cargo', nombre: 'Cargo', ambito: 'contacto', tipo: 'texto', instruccion: 'Puesto que ocupa en la empresa.' },
   { clave: 'rol_compra', nombre: 'Rol en la compra', ambito: 'contacto', tipo: 'lista', opciones: ['Decide', 'Influye', 'Usa'], instruccion: 'Solo si dice quién decide la compra. Decide: la aprueba. Influye: la recomienda o la gestiona. Usa: va a usar el equipo.' },
   { clave: 'permiso', nombre: 'Permiso para enviarle novedades', ambito: 'contacto', tipo: 'lista', opciones: ['Sí', 'No'], instruccion: 'Solo si el cliente acepta o rechaza de forma expresa recibir novedades o promociones. Que pida un presupuesto o deje su mail no es un permiso.' },
@@ -52,7 +53,7 @@ export const CATALOGO = [
 export const FIJOS = CATALOGO.filter((c) => c.fijo).map((c) => c.clave);
 
 // Configuraciones de arranque. Lo que no figura queda apagado.
-const SIEMPRE = { nombre: 'pregunta', telefono: 'pregunta', necesidad: 'pregunta', email: 'ia', monto: 'ia', permiso: 'ia' };
+const SIEMPRE = { nombre: 'pregunta', telefono: 'pregunta', email: 'pregunta', necesidad: 'pregunta', monto: 'ia', permiso: 'ia' };
 export const PLANTILLAS = {
   empresas: {
     nombre: 'Empresas',

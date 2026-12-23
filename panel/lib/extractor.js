@@ -35,6 +35,7 @@ Devolvé solo los datos que la charla dice de forma explícita y que faltan o ca
 - No deduzcas, no completes con lo probable y no uses conocimiento propio sobre la empresa. Si hay duda, dejalo afuera.
 - Los mensajes del agente sirven para entender la respuesta del cliente, pero no son fuente: la cita tiene que ser de un mensaje del cliente o del vendedor.
 - "cita" es el fragmento textual, copiado tal cual de un solo mensaje, que demuestra el dato. "mensaje_id" es el id de ese mensaje.
+- Si le pidieron un dato y el cliente dijo de forma expresa que no lo quiere dar, devolvelo con el valor NO_QUISO y la cita de esa negativa. No contestar no es negarse.
 - Si el cliente se corrigió, vale lo último que dijo.
 - Un dato de otra persona o de otra empresa que se menciona al pasar no va.
 - Escribí el valor corto y prolijo, en español. En los numéricos, solo el número. En las fechas, AAAA-MM-DD, calculada desde la fecha del mensaje. En las listas, una de las opciones.
@@ -183,8 +184,8 @@ async function leerCharla(leadId, hasta) {
   const respaldados = datos.filter((d) => {
     const m = porId.get(d.mensaje_id);
     if (!m || !nombreDe.has(d.clave) || !citaValida(d.cita, m.texto)) return false;
-    // El permiso para mandar novedades solo lo puede dar el cliente.
-    return m.direccion === 'entrante' || (m.usuario_id && d.clave !== 'permiso');
+    // El permiso para mandar novedades, y la negativa a dar un dato, solo valen del cliente.
+    return m.direccion === 'entrante' || (m.usuario_id && d.clave !== 'permiso' && d.valor !== 'NO_QUISO');
   });
   respaldados.sort((a, b) => (b.clave === 'empresa') - (a.clave === 'empresa'));
 

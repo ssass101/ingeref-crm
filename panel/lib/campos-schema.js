@@ -12,6 +12,8 @@
 //     externo  una base de datos de empresas (todavía no hay ninguna conectada)
 //     equipo   lo cargó, corrigió o confirmó una persona: nadie más lo pisa
 //     previo   estaba cargado antes de que existiera este registro: tampoco se pisa
+// - hestia.contactos.rechazos: los datos que la persona no quiso dar, { clave: fecha }. La IA los
+//   avisa con el valor NO_QUISO. Si después lo da, manda el dato.
 // - hestia.dato_poner(...) es la única puerta para escribir un dato: valida, respeta esas
 //   prioridades y copia lo que usan los listados a las columnas de hestia.leads. Esas
 //   columnas (nombre, telefono, empresa, monto...) son un reflejo: no se escriben a mano.
@@ -31,6 +33,7 @@ export async function migrarCampos(q) {
     empresa_id integer REFERENCES hestia.empresas(id) ON DELETE SET NULL,
     datos jsonb NOT NULL DEFAULT '{}'::jsonb,
     fuentes jsonb NOT NULL DEFAULT '{}'::jsonb,
+    rechazos jsonb NOT NULL DEFAULT '{}'::jsonb,
     creado_en timestamptz NOT NULL DEFAULT now(),
     actualizado_en timestamptz NOT NULL DEFAULT now()
   )`);
@@ -221,13 +224,14 @@ export async function migrarCampos(q) {
       v_fuente jsonb;
       v_act text;
       v_nueva jsonb;
+      v_rechazo boolean := p_por = 'ia' AND upper(btrim(coalesce(p_valor, ''))) = 'NO_QUISO';
     BEGIN
       IF p_por NOT IN ('canal', 'ia', 'externo', 'equipo') THEN
         RAISE EXCEPTION 'dato_poner: origen no válido (%)', p_por;
       END IF;
       SELECT * INTO c FROM hestia.campos WHERE clave = p_clave;
       IF NOT FOUND THEN RETURN false; END IF;
-      IF v IS NULL AND (p_por <> 'equipo' OR btrim(coalesce(p_valor, '')) <> '') THEN RETURN false; END IF;
+      IF v IS NULL AND NOT v_rechazo AND (p_por <> 'equipo' OR btrim(coalesce(p_valor, '')) <> '') THEN RETURN false; END IF;
 
       SELECT contacto_id INTO v_contacto FROM hestia.leads WHERE id = p_lead FOR UPDATE;
       IF v_contacto IS NULL THEN RETURN false; END IF;
@@ -244,6 +248,13 @@ export async function migrarCampos(q) {
         SELECT datos->>p_clave, fuentes->p_clave INTO v_actual, v_fuente FROM hestia.leads WHERE id = p_lead;
       END IF;
       v_act := v_fuente->>'por';
+
+      IF v_rechazo THEN
+        IF v_actual IS NULL OR (p_clave = 'nombre' AND v_act = 'canal') THEN
+          UPDATE hestia.contactos SET rechazos = jsonb_build_object(p_clave, now()) || rechazos WHERE id = v_contacto;
+        END IF;
+        RETURN false;
+      END IF;
 
       -- Prioridades (ver el encabezado del archivo).
       IF p_por = 'ia' AND (
@@ -326,7 +337,7 @@ export async function migrarCampos(q) {
   await q(String.raw`CREATE OR REPLACE FUNCTION hestia.campos_prompt(p_embudo text, p_perfil text)
     RETURNS text LANGUAGE sql STABLE AS $fn$
       WITH f AS (
-        SELECT ce.modo, c.orden, c.clave,
+        SELECT ce.modo, c.orden, c.clave, c.fijo AND c.ambito = 'contacto' AS obligatorio,
                '- ' || c.clave || ': ' || c.nombre || '. ' || c.instruccion
                || CASE c.tipo WHEN 'lista' THEN ' Usá solo una de estas opciones: ' || array_to_string(c.opciones, ' / ') || '.'
                               WHEN 'fecha' THEN ' Formato AAAA-MM-DD.'
@@ -337,7 +348,10 @@ export async function migrarCampos(q) {
       )
       SELECT E'DATOS DEL CONTACTO\nEstas son las claves para [[DATOS:...]]. Esta lista manda sobre cualquier otra que aparezca antes.\n'
              || E'Averigualos en la charla, de a poco, si todavía no los sabemos:\n'
-             || coalesce((SELECT string_agg(linea, E'\n' ORDER BY orden, clave) FROM f WHERE modo = 'pregunta'), '- (ninguno)')
+             || coalesce((SELECT string_agg(linea, E'\n' ORDER BY orden, clave) FROM f WHERE modo = 'pregunta' AND NOT obligatorio), '- (ninguno)')
+             || E'\nEstos pedilos siempre, cuando ya entendiste qué necesita y antes de pasarlo al equipo, si todavía no los sabemos:\n'
+             || (SELECT string_agg(linea, E'\n' ORDER BY orden, clave) FROM f WHERE obligatorio)
+             || E'\nPedí cada uno una sola vez y con un motivo (por ejemplo, a qué correo le mandan el presupuesto). Si el cliente no quiere darlo o no contesta esa pregunta, seguí la charla con naturalidad y no insistas. Si dice que no lo quiere dar, anotalo con el valor NO_QUISO, por ejemplo [[DATOS:{"email":"NO_QUISO"}]]. Que falte el correo no impide marcar [[CALIFICADO]].'
              || coalesce(E'\nEstos no los preguntes; anotalos solo si el cliente los menciona:\n'
                          || (SELECT string_agg(linea, E'\n' ORDER BY orden, clave) FROM f WHERE modo = 'ia'), '')
              || E'\nAnotá solo lo que el cliente dijo. No deduzcas ni completes nada por tu cuenta. No pidas otros datos personales ni de la empresa.'

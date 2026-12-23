@@ -78,12 +78,12 @@ function Dato({ leadId, c }) {
   const [error, setError] = useState('');
   const [pendiente, start] = useTransition();
   const f = c.fuente || {};
-  const deIA = f.por === 'ia';
+  const deIA = Boolean(c.valor) && f.por === 'ia';
   return (
     <div className="dt-fila">
       <dt>{c.nombre}</dt>
       <dd>
-        <span className="dt-valor">{mostrar(c)}</span>
+        {c.valor ? <span className="dt-valor">{mostrar(c)}</span> : <span className="nota-meta">No lo quiso dar</span>}
         {deIA && (
           <button type="button" className="dt-ia" aria-expanded={abierto} aria-label={`${c.nombre}: lo cargó la IA. Ver de dónde salió`} onClick={() => setAbierto(!abierto)}>
             <Icono nombre="agente" size={11} />IA
@@ -130,10 +130,10 @@ export function FichaDatos({ leadId, linea, campos, embudos, colegas }) {
   const [editando, setEditando] = useState(false);
   const [cerrar] = useState(() => () => setEditando(false));
   if (editando) return <Editor {...{ leadId, linea, campos, embudos, cerrar }} />;
-  const faltan = campos.filter((c) => c.modo === 'pregunta' && !c.valor);
+  const faltan = campos.filter((c) => c.modo === 'pregunta' && !c.valor && !c.rechazado);
   return (
     <>
-      <Grupos campos={campos.filter((c) => c.valor)}>
+      <Grupos campos={campos.filter((c) => c.valor || c.rechazado)}>
         {(suyos, a) => (
           <>
             <dl className="dt">{suyos.map((c) => <Dato key={c.clave} leadId={leadId} c={c} />)}</dl>

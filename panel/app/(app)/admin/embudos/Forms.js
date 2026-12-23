@@ -30,7 +30,7 @@ function Campo({ c, modo, onModo }) {
         <p>{c.instruccion}{c.tipo === 'lista' && ` Opciones: ${c.opciones.join(', ')}.`}</p>
       </div>
       {c.fijo ? (
-        <span className="em-fijo" id={`m-${c.clave}`}>Siempre</span>
+        <span className="em-fijo" id={`m-${c.clave}`}>Se pide siempre</span>
       ) : (
         <select id={`m-${c.clave}`} name={`m_${c.clave}`} className={`em-modo ${modo}`} value={modo} onChange={(e) => onModo(e.target.value)}>
           {MODOS.map((m) => <option key={m} value={m}>{MODO_LABEL[m]}</option>)}
@@ -83,6 +83,7 @@ export function FormCampos({ embudo, campos }) {
 
       <fieldset className="em-grupo">
         <legend>Lo que la IA le pregunta al cliente</legend>
+        <p className="nota-meta em-nota">Lo obligatorio se pide una sola vez. Si el cliente no lo quiere dar, la charla sigue y en la ficha queda «No lo quiso dar».</p>
         {arriba.map(campo)}
       </fieldset>
 

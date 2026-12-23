@@ -52,7 +52,8 @@ export async function datosDeLead(leadId) {
     `SELECT ${COLS}, a.modo,
             CASE c.ambito WHEN 'contacto' THEN ct.datos WHEN 'empresa' THEN e.datos ELSE l.datos END ->> c.clave AS valor,
             CASE WHEN c.ambito = 'contacto' OR c.clave = 'empresa' THEN ct.fuentes
-                 WHEN c.ambito = 'empresa' THEN e.fuentes ELSE l.fuentes END -> c.clave AS fuente
+                 WHEN c.ambito = 'empresa' THEN e.fuentes ELSE l.fuentes END -> c.clave AS fuente,
+            ct.rechazos ? c.clave AS rechazado
        FROM hestia.leads l
        JOIN hestia.contactos ct ON ct.id = l.contacto_id
        LEFT JOIN hestia.empresas e ON e.id = ct.empresa_id

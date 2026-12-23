@@ -147,8 +147,9 @@ export async function migrarAgente(q) {
         'Línea: ' || coalesce(v_lead.linea, 'sin definir'),
         -- Lo que se carga solo a mano es interno, y el monto y el rol en la compra también: el
         -- agente no los ve. De la empresa, solo ve lo que contó este mismo contacto.
-        (SELECT string_agg(x.nombre || ': ' || x.valor, E'\\n' ORDER BY x.orden, x.clave) FROM (
-           SELECT c.orden, c.clave, c.nombre,
+        (SELECT string_agg(x.nombre || ': ' || x.valor
+                || CASE WHEN x.clave = 'nombre' AND x.por = 'canal' THEN ' (es el de su perfil: si no está completo, pedile nombre y apellido)' ELSE '' END, E'\\n' ORDER BY x.orden, x.clave) FROM (
+           SELECT c.orden, c.clave, c.nombre, ct.fuentes->c.clave->>'por' AS por,
                   CASE c.ambito WHEN 'contacto' THEN ct.datos->>c.clave
                                 WHEN 'oportunidad' THEN v_lead.datos->>c.clave
                                 ELSE CASE WHEN c.clave = 'empresa' OR (em.fuentes->c.clave->>'contacto')::int = ct.id
@@ -159,6 +160,12 @@ export async function migrarAgente(q) {
              LEFT JOIN hestia.empresas em ON em.id = ct.empresa_id
             WHERE a.modo IN ('pregunta', 'ia') AND c.clave NOT IN ('monto', 'rol_compra', 'permiso')) x
           WHERE x.valor IS NOT NULL),
+        (SELECT 'No quiso dar (no se lo vuelvas a pedir): ' || string_agg(c.nombre, ', ' ORDER BY c.orden, c.clave)
+           FROM hestia.contactos ct JOIN hestia.campos c ON ct.rechazos ? c.clave
+           LEFT JOIN hestia.empresas em ON em.id = ct.empresa_id
+          WHERE ct.id = v_lead.contacto_id
+            AND (c.clave = 'nombre' AND ct.fuentes->'nombre'->>'por' = 'canal'
+                 OR coalesce(ct.datos->>c.clave, em.datos->>c.clave, v_lead.datos->>c.clave) IS NULL)),
         CASE WHEN v_lead.ficha IS NOT NULL AND v_lead.ficha <> '{}'::jsonb THEN 'Datos técnicos: ' || v_lead.ficha::text END);
 
       RETURN jsonb_build_object(
