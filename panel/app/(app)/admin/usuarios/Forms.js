@@ -2,15 +2,16 @@
 
 import { useActionState } from 'react';
 import { crearUsuario, cambiarPassword, guardarLineasUsuario } from '@/lib/actions';
+import Icono from '../../../Icono';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 
 function CasillasLineas({ marcadas = [] }) {
   return (
-    <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
+    <div className="casillas">
       {LINEAS.map((l) => (
-        <label key={l} className="row" style={{ gap: 6, fontWeight: 400 }}>
+        <label key={l}>
           <input type="checkbox" name="lineas" value={l} defaultChecked={marcadas.includes(l)} />
-          {LINEA_LABEL[l]}
+          <Icono nombre={l} size={14} />{LINEA_LABEL[l]}
         </label>
       ))}
     </div>
@@ -50,7 +51,7 @@ export function NuevoUsuarioForm() {
       {state?.error && <div className="msg-error">{state.error}</div>}
       {state?.ok && <div className="msg-ok">{state.ok}</div>}
       <div className="row">
-        <button className="primary" disabled={pending}>{pending ? 'Creando…' : 'Crear usuario'}</button>
+        <button className="primary" disabled={pending}><Icono nombre="agregar" size={14} />{pending ? 'Creando…' : 'Crear usuario'}</button>
       </div>
     </form>
   );
