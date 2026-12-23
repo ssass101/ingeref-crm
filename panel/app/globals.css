@@ -1294,6 +1294,13 @@ button.dt-ia > .icono { margin-right: 0; }
 .em-form { max-width: 860px; }
 .em-plantillas, .em-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .em-grupo { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+.em-perfil { margin-top: 0; }
+.em-perfil p { margin: 6px 0 0; }
+.em-plantillas button.puesto { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); color: var(--brand); font-weight: 600; }
+.em-mas { margin-top: 12px; border-top: 1px solid var(--line); }
+.em-mas > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.em-mas > summary .nota-meta { margin-left: 6px; font-weight: 400; }
+.em-mas .em-grupo:first-of-type { margin-top: 0; }
 .em-grupo legend { display: flex; align-items: center; gap: 6px; padding: 0 0 4px; font-weight: 600; }
 .em-campo { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .em-campo label { display: inline; font-size: 14px; font-weight: 600; }

@@ -21,51 +21,80 @@ const Estado = ({ estado }) => (
   </span>
 );
 
+function Campo({ c, modo, onModo }) {
+  return (
+    <div className={`em-campo${modo === 'apagado' ? ' apagado' : ''}`}>
+      <div>
+        <label htmlFor={`m-${c.clave}`}>{c.nombre}</label>
+        {c.propio && <span className="badge">Propio</span>}
+        <p>{c.instruccion}{c.tipo === 'lista' && ` Opciones: ${c.opciones.join(', ')}.`}</p>
+      </div>
+      {c.fijo ? (
+        <span className="em-fijo" id={`m-${c.clave}`}>Siempre</span>
+      ) : (
+        <select id={`m-${c.clave}`} name={`m_${c.clave}`} className={`em-modo ${modo}`} value={modo} onChange={(e) => onModo(e.target.value)}>
+          {MODOS.map((m) => <option key={m} value={m}>{MODO_LABEL[m]}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
 export function FormCampos({ embudo, campos }) {
   const [estado, accion, pendiente] = useActionState(guardarCampos, null);
   const [modos, setModos] = useState({});
+  const [perfil, setPerfil] = useState({});
   const [tocado, setTocado] = useState(false);
   // Un campo recién creado llega con el modo del servidor; lo elegido acá se conserva.
   const actual = Object.fromEntries(campos.map((c) => [c.clave, modos[c.clave] ?? c.modo]));
   const cambiar = (nuevos) => { setModos({ ...modos, ...nuevos }); setTocado(true); };
-  useEffect(() => { if (estado?.ok) { setModos({}); setTocado(false); } }, [estado]);
+  useEffect(() => { if (estado?.ok) { setModos({}); setPerfil({}); setTocado(false); } }, [estado]);
   const preguntas = contarPreguntas(actual);
-  const plantilla = (p) => cambiar(Object.fromEntries(
-    campos.filter((c) => !c.fijo && !c.propio).map((c) => [c.clave, p.modos[c.clave] || 'apagado'])
-  ));
+
+  const delCatalogo = campos.filter((c) => !c.fijo && !c.propio);
+  const modoEn = (p, c) => p.modos[c.clave] || 'apagado';
+  const elegirPerfil = (p) => {
+    const nuevos = Object.fromEntries(delCatalogo.map((c) => [c.clave, modoEn(p, c)]));
+    cambiar(nuevos);
+    setPerfil(nuevos);
+  };
+
+  // Los grupos salen de lo guardado o del perfil elegido, no del desplegable: si no, el dato
+  // saltaría de lugar mientras se lo está cambiando.
+  const sePregunta = (c) => c.fijo || (perfil[c.clave] ?? c.modo) === 'pregunta';
+  const arriba = campos.filter(sePregunta);
+  const resto = campos.filter((c) => !sePregunta(c));
+  const apagados = resto.filter((c) => actual[c.clave] === 'apagado').length;
+  const campo = (c) => <Campo key={c.clave} c={c} modo={actual[c.clave]} onModo={(m) => cambiar({ [c.clave]: m })} />;
 
   return (
     <form onSubmit={enviar(accion)} className="card em-form">
       <input type="hidden" name="embudo" value={embudo} />
-      <div className="em-plantillas">
-        <span className="nota-meta">Partir de:</span>
-        {Object.entries(PLANTILLAS).map(([k, p]) => (
-          <button key={k} type="button" className="small" onClick={() => plantilla(p)}>{p.nombre}</button>
-        ))}
-        <span className="nota-meta">Cambia la lista de abajo; se aplica al guardar.</span>
-      </div>
+      <fieldset className="em-grupo em-perfil">
+        <legend>¿A quién le vende este embudo?</legend>
+        <div className="em-plantillas">
+          {Object.entries(PLANTILLAS).map(([k, p]) => {
+            const puesto = delCatalogo.every((c) => actual[c.clave] === modoEn(p, c));
+            return <button key={k} type="button" className={`small${puesto ? ' puesto' : ''}`} aria-pressed={puesto} onClick={() => elegirPerfil(p)}>{p.nombre}</button>;
+          })}
+        </div>
+        <p className="nota-meta">Al elegir uno, la lista de abajo se acomoda sola. Después podés cambiar cada dato.</p>
+      </fieldset>
 
-      {AMBITOS.map((a) => (
-        <fieldset key={a} className="em-grupo">
-          <legend><Icono nombre={a} size={15} />{AMBITO_LABEL[a]}</legend>
-          {campos.filter((c) => c.ambito === a).map((c) => (
-            <div key={c.clave} className={`em-campo${actual[c.clave] === 'apagado' ? ' apagado' : ''}`}>
-              <div>
-                <label htmlFor={`m-${c.clave}`}>{c.nombre}</label>
-                {c.propio && <span className="badge">Propio</span>}
-                <p>{c.instruccion}{c.tipo === 'lista' && ` Opciones: ${c.opciones.join(', ')}.`}</p>
-              </div>
-              {c.fijo ? (
-                <span className="em-fijo" id={`m-${c.clave}`}>Siempre</span>
-              ) : (
-                <select id={`m-${c.clave}`} name={`m_${c.clave}`} className={`em-modo ${actual[c.clave]}`} value={actual[c.clave]} onChange={(e) => cambiar({ [c.clave]: e.target.value })}>
-                  {MODOS.map((m) => <option key={m} value={m}>{MODO_LABEL[m]}</option>)}
-                </select>
-              )}
-            </div>
-          ))}
-        </fieldset>
-      ))}
+      <fieldset className="em-grupo">
+        <legend>Lo que la IA le pregunta al cliente</legend>
+        {arriba.map(campo)}
+      </fieldset>
+
+      <details className="em-mas">
+        <summary>Más datos <span className="nota-meta">{resto.length - apagados} en uso, sin preguntarlos · {apagados} {apagados === 1 ? 'apagado' : 'apagados'}</span></summary>
+        {AMBITOS.filter((a) => resto.some((c) => c.ambito === a)).map((a) => (
+          <fieldset key={a} className="em-grupo">
+            <legend><Icono nombre={a} size={15} />{AMBITO_LABEL[a]}</legend>
+            {resto.filter((c) => c.ambito === a).map(campo)}
+          </fieldset>
+        ))}
+      </details>
 
       <div className="em-pie">
         <p className={preguntas > PREGUNTAS_RECOMENDADAS ? 'em-exceso' : 'nota-meta'}>
@@ -185,7 +214,7 @@ export function NuevoEmbudo({ agentes }) {
         <textarea name="descripcion" required rows={2} maxLength={300} />
       </label>
       <div className="grid cols-2">
-        <label>Datos con los que arranca
+        <label>¿A quién le vende?
           <select name="plantilla" defaultValue="empresas">
             {Object.entries(PLANTILLAS).map(([k, p]) => <option key={k} value={k}>{p.nombre}</option>)}
           </select>

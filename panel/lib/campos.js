@@ -63,7 +63,7 @@ export const PLANTILLAS = {
     },
   },
   hogares: { nombre: 'Hogares', modos: { ...SIEMPRE, zona: 'pregunta', direccion: 'pregunta', plazo: 'pregunta' } },
-  comercio: { nombre: 'Comercio', modos: { ...SIEMPRE, zona: 'pregunta', producto: 'pregunta' } },
+  comercio: { nombre: 'Venta de productos', modos: { ...SIEMPRE, zona: 'pregunta', producto: 'pregunta' } },
 };
 
 // Embudos con los que arranca el CRM. Cada uno tiene su propia configuración de datos; los
