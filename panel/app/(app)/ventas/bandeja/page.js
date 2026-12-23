@@ -8,6 +8,7 @@ import { mensajeriaConfigurada } from '@/lib/mensajeria';
 import { fmtFecha } from '@/lib/format';
 import { FormEtapa, FormDatos, FormNota, FormTarea, ListaTareas, FormAsignar } from '../Formularios';
 import Filtros from '../Filtros';
+import Icono from '../../../Icono';
 import Ayuda from '../../Ayuda';
 import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 import Bandeja from './Bandeja';
@@ -40,7 +41,7 @@ function Meta({ lead, capi }) {
     : 'No es de un anuncio.';
   return (
     <div className="card d-sec">
-      <div className="d-tit">Meta (conversiones)<Ayuda tema="Meta (conversiones)" texto={AYUDA.meta} /></div>
+      <div className="d-tit"><Icono nombre="meta" size={13} />Meta (conversiones)<Ayuda tema="Meta (conversiones)" texto={AYUDA.meta} /></div>
       <dl className="origen-datos">
         <dt>Click id</dt><dd>{clid}</dd>
         {capi.eventos.map((e) => (
@@ -72,7 +73,7 @@ function FichaTecnica({ ficha }) {
   const etiqueta = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   return (
     <div className="card d-sec">
-      <div className="d-tit">Ficha del agente<Ayuda tema="la ficha del agente" texto={AYUDA.ficha} /></div>
+      <div className="d-tit"><Icono nombre="ficha" size={13} />Ficha del agente<Ayuda tema="la ficha del agente" texto={AYUDA.ficha} /></div>
       <dl className="origen-datos">
         {filas.map(([k, v]) => (
           <Fragment key={k}><dt>{etiqueta(k)}</dt><dd>{String(v)}</dd></Fragment>
@@ -86,7 +87,7 @@ function Origen({ lead }) {
   if (lead.origen_tipo !== 'ad') {
     return (
       <div className="card d-sec">
-        <div className="d-tit">Origen<Ayuda tema="el origen" texto={AYUDA.origen} /></div>
+        <div className="d-tit"><Icono nombre="anuncio" size={13} />Origen<Ayuda tema="el origen" texto={AYUDA.origen} /></div>
         <p className="nota-meta" style={{ margin: 0 }}>Orgánico (publicación o link, no un anuncio) · {fmtFecha(lead.origen_ts)}</p>
       </div>
     );
@@ -100,7 +101,7 @@ function Origen({ lead }) {
   }
   return (
     <div className="card d-sec">
-      <div className="d-tit">Origen: anuncio<Ayuda tema="el origen" texto={AYUDA.origen} /></div>
+      <div className="d-tit"><Icono nombre="anuncio" size={13} />Origen: anuncio<Ayuda tema="el origen" texto={AYUDA.origen} /></div>
       <dl className="origen-datos">
         {lead.origen_campana && (<><dt>Campaña</dt><dd>{lead.origen_campana}</dd></>)}
         {lead.origen_conjunto && (<><dt>Conjunto</dt><dd>{lead.origen_conjunto}</dd></>)}
@@ -150,15 +151,15 @@ export default async function BandejaPage({ searchParams }) {
 
   return (
     <>
-      <div className="spread" style={{ marginBottom: 12 }}>
+      <div className="spread">
         <div>
           <h1 style={{ margin: 0 }}>Bandeja</h1>
           <p className="sub" style={{ margin: '4px 0 0' }}>
             WhatsApp e Instagram de Ingeref. Contestá, asigná y mové la etapa desde acá. <Link href="/ventas">Ver tablero</Link>
           </p>
         </div>
-        <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} />
       </div>
+      <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} />
 
       <div className="bandeja">
         <Bandeja
@@ -211,13 +212,13 @@ export default async function BandejaPage({ searchParams }) {
             {conChat && <Meta lead={lead} capi={capi} />}
 
             <div className="card d-sec">
-              <div className="d-tit">Tareas<Ayuda tema="una tarea" texto={AYUDA.tarea} /></div>
+              <div className="d-tit"><Icono nombre="tareas" size={13} />Tareas<Ayuda tema="una tarea" texto={AYUDA.tarea} /></div>
               <FormTarea leadId={lead.id} />
               {tareas.length > 0 && <ListaTareas tareas={tareas} />}
             </div>
 
             <div className="card d-sec">
-              <div className="d-tit">Notas<Ayuda tema="una nota" texto={AYUDA.notas} /></div>
+              <div className="d-tit"><Icono nombre="notas" size={13} />Notas<Ayuda tema="una nota" texto={AYUDA.notas} /></div>
               <FormNota leadId={lead.id} />
               {notas.length > 0 && (
                 <ul className="notas">
@@ -232,7 +233,7 @@ export default async function BandejaPage({ searchParams }) {
             </div>
 
             <details className="card d-sec">
-              <summary className="d-tit">Datos<Ayuda tema="la sección Datos" texto={AYUDA.datos} /></summary>
+              <summary className="d-tit"><Icono nombre="datos" size={13} />Datos<Ayuda tema="la sección Datos" texto={AYUDA.datos} /></summary>
               <FormDatos lead={{
                 id: lead.id,
                 nombre: lead.nombre || '',
@@ -249,7 +250,7 @@ export default async function BandejaPage({ searchParams }) {
             </details>
 
             <details className="card d-sec">
-              <summary className="d-tit">Historial<Ayuda tema="el historial" texto={AYUDA.historial} /></summary>
+              <summary className="d-tit"><Icono nombre="historial" size={13} />Historial<Ayuda tema="el historial" texto={AYUDA.historial} /></summary>
               <ul className="historial">
                 {eventos.map((e) => (
                   <li key={e.id}>

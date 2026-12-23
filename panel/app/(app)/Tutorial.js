@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { marcarTutorialVisto } from '@/lib/actions';
+import Icono from '../Icono';
 import { AYUDA, PASOS_TUTORIAL } from '@/lib/ayudas';
 
 const AIRE = 6; // espacio entre el elemento iluminado y el borde de la luz
@@ -107,7 +108,7 @@ export default function Tutorial({ abrirAlInicio = false }) {
   return (
     <>
       <button ref={boton} type="button" className="ver-tutorial" data-tour="tutorial" data-ayuda={AYUDA.tutorial} onClick={abrir}>
-        Ver tutorial
+        <Icono nombre="tutorial" size={16} />Ver tutorial
       </button>
       {paso && createPortal(
         <div className="tour">
@@ -121,8 +122,10 @@ export default function Tutorial({ abrirAlInicio = false }) {
             aria-describedby="tour-texto"
             style={lugar ? { left: lugar.left, top: lugar.top } : { visibility: 'hidden' }}
           >
+            <span className="tour-icono"><Icono nombre={paso.icono} size={22} /></span>
             <h2 id="tour-titulo">{paso.titulo}</h2>
             <p id="tour-texto">{paso.texto}</p>
+            <div className="tour-puntos" aria-hidden="true">{pasos.map((p, n) => <span key={p.titulo} className={n <= i ? 'hecho' : undefined} />)}</div>
             <div className="tour-pie">
               <span className="tour-cuenta">{i + 1} de {pasos.length}</span>
               {!ultimo && <button type="button" className="small tour-saltar" onClick={cerrar}>Saltar</button>}

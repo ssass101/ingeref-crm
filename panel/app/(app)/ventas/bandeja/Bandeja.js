@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { enviarMensaje, pausarAgente, retomarAgente } from '@/lib/leads-actions';
 import { fmtHora, fmtDia, diaKey, fmtFecha } from '@/lib/format';
+import Icono from '../../../Icono';
 import Semaforo from '../Semaforo';
 import { AYUDA } from '@/lib/ayudas';
 
@@ -164,13 +165,13 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
                         ? `Cortada: ${estado.corte}`
                         : <>Agente en pausa{estado.pausaIndefinida ? '' : ` hasta las ${fmtHora(estado.pausaHasta)}`}</>}
                     </span>
-                    <button type="button" className="small" data-ayuda={AYUDA.retomar} onClick={() => pausa('retomar')}>Retomar agente</button>
+                    <button type="button" className="small" data-ayuda={AYUDA.retomar} onClick={() => pausa('retomar')}><Icono nombre="reanudar" size={13} />Retomar agente</button>
                   </>
                 ) : (
                   <>
                     <span className="badge ok" data-ayuda={AYUDA.agente}>Agente activo</span>
-                    <button type="button" className="small" data-ayuda={AYUDA.pausar12} onClick={() => pausa(12)}>Pausar 12 h</button>
-                    <button type="button" className="small" data-ayuda={AYUDA.pausarSiempre} onClick={() => pausa(null)}>Pausar hasta retomarlo</button>
+                    <button type="button" className="small" data-ayuda={AYUDA.pausar12} onClick={() => pausa(12)}><Icono nombre="pausar" size={13} />Pausar 12 h</button>
+                    <button type="button" className="small" data-ayuda={AYUDA.pausarSiempre} onClick={() => pausa(null)}><Icono nombre="pausar" size={13} />Pausar hasta retomarlo</button>
                   </>
                 )}
               </div>
@@ -221,7 +222,7 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
                     aria-label="Respuesta"
                     disabled={enviando}
                   />
-                  <button className="primary" disabled={enviando || !texto.trim()}>{enviando ? 'Enviando…' : 'Enviar'}</button>
+                  <button className="primary" disabled={enviando || !texto.trim()}><Icono nombre="enviar" size={13} />{enviando ? 'Enviando…' : 'Enviar'}</button>
                 </>
               )}
               {error && <p className="msg-error" style={{ fontSize: 13, margin: 0, flexBasis: '100%' }}>{error}</p>}

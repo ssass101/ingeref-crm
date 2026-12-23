@@ -979,7 +979,7 @@ h2.bloque span { font-size: 12px; font-weight: 400; color: var(--muted); }
 }
 
 /* ---- Bandeja de ventas: charlas | conversacion | lead ---- */
-.bandeja { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 12px; align-items: stretch; height: calc(100vh - 190px); min-height: 480px; }
+.bandeja { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 12px; align-items: stretch; height: calc(100vh - 200px); min-height: 480px; }
 .bandeja > * { min-height: 0; }
 .bandeja-lista { padding: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .bj-item { display: grid; gap: 2px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--text); }
@@ -1229,3 +1229,44 @@ button.ayuda-q::after { content: ''; position: absolute; inset: -8px; } /* zona 
   .sidebar .pie-lateral .pie-legal { margin: 0; padding: 0; border: 0; }
   .sidebar button.ver-tutorial { width: auto; padding: 4px 10px; }
 }
+
+/* ---- Íconos y logo ---- */
+.icono { flex: none; vertical-align: -0.18em; }
+button > .icono, .btn > .icono, .who > .icono, .d-tit > .icono { margin-right: 6px; }
+.side-nav a { display: flex; align-items: center; gap: 10px; }
+.side-nav a .icono { opacity: 0.8; }
+.side-nav a.activo .icono { opacity: 1; }
+.side-nav .nav-badge { margin-left: auto; }
+.sidebar .marca { display: block; padding: 4px 8px 10px; }
+.sidebar .marca img { display: block; width: 148px; height: auto; }
+.login-marca { margin: -16px -16px 20px; padding: 24px; background: #16347f; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+.login-marca img { display: block; width: 190px; height: auto; margin: 0 auto; }
+
+/* ---- Filtros de bandeja y embudo: una barra, aparte del botón principal ---- */
+.filtros-barra { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 12px; }
+.filtro-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.filtro-tit { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-right: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid transparent; border-radius: 4px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.chip:hover { color: var(--text); background: var(--surface); border-color: var(--line); text-decoration: none; }
+.chip.activo { color: var(--brand); font-weight: 600; background: color-mix(in srgb, var(--brand) 10%, var(--surface)); border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); }
+
+/* ---- Etapas del embudo: ícono con color, y la explicación cuando la columna está vacía ---- */
+.kb-nuevo { --etapa: #2f6bff; } .kb-calificado { --etapa: #0e8fa8; } .kb-visita { --etapa: #7c5cd6; }
+.kb-presupuesto { --etapa: #c27a0a; } .kb-ganado { --etapa: #15915a; } .kb-perdido { --etapa: #7a8494; }
+.kb-tit { display: flex; align-items: center; }
+.kb-tit .icono { color: var(--etapa); margin-right: 7px; }
+.vt .kb-col { border-top: 2px solid var(--etapa); }
+.vt .kb-vacio { display: grid; justify-items: center; gap: 8px; padding: 18px 10px; font-size: 12.5px; line-height: 1.45; }
+.kb-vacio .icono { color: var(--etapa); }
+
+/* ---- Tutorial: ícono y avance ---- */
+.tour-icono { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 8px; background: #16347f; color: #fff; }
+.tour-puntos { display: flex; gap: 4px; margin-bottom: 14px; }
+.tour-puntos span { flex: 1; height: 3px; border-radius: 2px; background: var(--line); }
+.tour-puntos .hecho { background: var(--brand); }
+.sidebar button.ver-tutorial { display: flex; align-items: center; }
+@media (max-width: 860px) {
+  .sidebar .marca { padding: 2px 4px; width: 100%; }
+  .sidebar .marca img { width: 104px; }
+}
+.topbar .tema button > .icono { margin-right: 0; }

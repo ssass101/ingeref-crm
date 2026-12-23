@@ -5,6 +5,7 @@ import { fmtFecha } from '@/lib/format';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
+import Icono from '../../../Icono';
 import Ayuda from '../../Ayuda';
 import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 
@@ -36,8 +37,8 @@ export default async function Contactos({ searchParams }) {
           <p className="sub">Todas las personas que escribieron o cargaste a mano. Si alguien escribió más de una vez, aparece una sola vez.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small" data-ayuda={AYUDA.exportar}>Exportar CSV</a>
-          <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}>Cargar contacto</Link>
+          <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small" data-ayuda={AYUDA.exportar}><Icono nombre="descargar" size={14} />Exportar CSV</a>
+          <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
         </div>
       </div>
 

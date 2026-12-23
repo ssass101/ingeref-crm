@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { moverEtapa } from '@/lib/leads-actions';
 import Semaforo from './Semaforo';
+import Icono from '../../Icono';
 import Ayuda from '../Ayuda';
 import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 
@@ -84,7 +85,7 @@ export default function Tablero({ etapas, tarjetas }) {
               }}
             >
               <header className="kb-head" data-ayuda={AYUDA_ETAPA[e.key]}>
-                <span>{e.label}<Ayuda tema={`la etapa ${e.label}`} texto={AYUDA_ETAPA[e.key]} /></span>
+                <span className="kb-tit"><Icono nombre={e.key} size={15} />{e.label}<Ayuda tema={`la etapa ${e.label}`} texto={AYUDA_ETAPA[e.key]} /></span>
                 <span className="kb-n">{lista.length}</span>
               </header>
               <div className="kb-lista">
@@ -129,7 +130,12 @@ export default function Tablero({ etapas, tarjetas }) {
                     </div>
                   </article>
                 ))}
-                {lista.length === 0 && <div className="kb-vacio">Sin leads</div>}
+                {lista.length === 0 && (
+                  <div className="kb-vacio">
+                    <Icono nombre={e.key} size={22} />
+                    {b ? 'Nada coincide con la búsqueda.' : AYUDA_ETAPA[e.key]}
+                  </div>
+                )}
               </div>
             </section>
           );

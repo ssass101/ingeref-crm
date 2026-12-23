@@ -4,6 +4,7 @@ import { logout, pausarTodo, reanudarTodo } from '@/lib/actions';
 import ThemeSelect from '../ThemeSelect';
 import PieLegal from '../PieLegal';
 import NavLink from './NavLink';
+import Icono from '../Icono';
 import GloboAyuda from './GloboAyuda';
 import Tutorial from './Tutorial';
 import { AYUDA } from '@/lib/ayudas';
@@ -40,16 +41,16 @@ export default async function AppLayout({ children }) {
     <div className="shell">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" precedence="default" />
       <aside className="sidebar" aria-label="Navegación principal">
-        <Link href="/" className="brand"><span>Ingeref</span></Link>
+        <Link href="/" className="marca"><img src="/ingeref-logo-blanco.png" alt="Ingeref Termomecánica" width={401} height={191} /></Link>
         <nav className="side-nav">
-          <NavLink href="/ventas/bandeja" tour="bandeja" ayuda={AYUDA.bandeja}>Bandeja</NavLink>
-          <NavLink href="/ventas" exclude={['/ventas/bandeja', '/ventas/contactos', '/ventas/tareas']} tour="embudo" ayuda={AYUDA.embudo}>Embudo</NavLink>
-          <NavLink href="/ventas/contactos" tour="contactos" ayuda={AYUDA.contactos}>Contactos</NavLink>
-          <NavLink href="/ventas/tareas" tour="tareas" ayuda={AYUDA.tareas}>Tareas{tareasHoy > 0 && <span className="nav-badge">{tareasHoy}</span>}</NavLink>
+          <NavLink href="/ventas/bandeja" tour="bandeja" icono="bandeja" ayuda={AYUDA.bandeja}>Bandeja</NavLink>
+          <NavLink href="/ventas" exclude={['/ventas/bandeja', '/ventas/contactos', '/ventas/tareas']} tour="embudo" icono="embudo" ayuda={AYUDA.embudo}>Embudo</NavLink>
+          <NavLink href="/ventas/contactos" tour="contactos" icono="contactos" ayuda={AYUDA.contactos}>Contactos</NavLink>
+          <NavLink href="/ventas/tareas" tour="tareas" icono="tareas" ayuda={AYUDA.tareas}>Tareas{tareasHoy > 0 && <span className="nav-badge">{tareasHoy}</span>}</NavLink>
           {esAdmin && (
             <>
               <div className="side-label">Administración</div>
-              <NavLink href="/admin/usuarios" tour="usuarios" ayuda={AYUDA.usuarios}>Usuarios</NavLink>
+              <NavLink href="/admin/usuarios" tour="usuarios" icono="usuarios" ayuda={AYUDA.usuarios}>Usuarios</NavLink>
             </>
           )}
         </nav>
@@ -74,9 +75,9 @@ export default async function AppLayout({ children }) {
               )}
               <ThemeSelect />
               <span className="sep" aria-hidden="true" />
-              <Link href="/cuenta" className="who" data-ayuda={AYUDA.cuenta}>{user.nombre || user.email}</Link>
+              <Link href="/cuenta" className="who" data-ayuda={AYUDA.cuenta}><Icono nombre="cuenta" size={15} />{user.nombre || user.email}</Link>
               <form action={logout}>
-                <button className="small">Salir</button>
+                <button className="small"><Icono nombre="salir" size={14} />Salir</button>
               </form>
             </div>
           </div>
@@ -89,7 +90,7 @@ export default async function AppLayout({ children }) {
             </div>
             {esAdmin && (
               <form action={reanudarTodo}>
-                <button className="small">Reanudar</button>
+                <button className="small"><Icono nombre="reanudar" size={14} />Reanudar</button>
               </form>
             )}
           </div>

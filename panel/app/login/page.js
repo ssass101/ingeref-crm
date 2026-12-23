@@ -14,7 +14,8 @@ export default async function LoginPage({ searchParams }) {
     <div className="login-wrap">
       <link rel="stylesheet" href={FUENTE} precedence="default" />
       <div className="card login-card">
-        <h1 style={{ marginTop: 0 }}>Ingeref · CRM</h1>
+        <div className="login-marca"><img src="/ingeref-logo-blanco.png" alt="Ingeref Termomecánica" width={401} height={191} /></div>
+        <h1>Ingresá al CRM</h1>
         <p className="sub">Conversaciones y contactos de WhatsApp e Instagram.</p>
         {restablecida && <div className="msg-ok">Listo, ya podés ingresar con tu nueva contraseña.</div>}
         <LoginForm />

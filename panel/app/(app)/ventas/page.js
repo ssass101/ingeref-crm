@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import Icono from '../../Icono';
 import Filtros from './Filtros';
 import Tablero from './Tablero';
 import { AYUDA } from '@/lib/ayudas';
@@ -52,11 +53,9 @@ export default async function Ventas({ searchParams }) {
             Contactos de las tres líneas. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
           </p>
         </div>
-        <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
-          <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}>Cargar contacto</Link>
-          <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} />
-        </div>
+        <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
       </div>
+      <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} />
 
       <Tablero etapas={ETAPAS} tarjetas={tarjetas} />
 

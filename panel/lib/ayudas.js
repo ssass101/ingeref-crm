@@ -68,13 +68,13 @@ export const AYUDA_ETAPA = {
 // tarjeta va al centro. Los pasos cuyo elemento no está en pantalla se saltean solos
 // (por ejemplo, Usuarios para quien no es de la agencia).
 export const PASOS_TUTORIAL = [
-  { titulo: 'Bienvenido al CRM de Ingeref', texto: 'Acá llegan las consultas de WhatsApp e Instagram. Un agente de IA las contesta primero y el equipo sigue con las que valen la pena. En un minuto te mostramos dónde está cada cosa.' },
-  { ancla: 'bandeja', titulo: 'Bandeja', texto: 'Acá encontrás todas las charlas. Leés, contestás y cargás notas sin salir de la pantalla. Cuando contestás vos, el agente se calla 12 horas en esa charla.' },
-  { ancla: 'embudo', titulo: 'Embudo', texto: 'Acá ves en qué etapa está cada venta: Nuevo, Calificado, Visita o reunión, Presupuesto enviado, Ganado o Perdido. Arrastrás la tarjeta para cambiarla de etapa.' },
-  { ancla: 'contactos', titulo: 'Contactos', texto: 'Acá buscás a cualquier persona por nombre, teléfono, empresa o zona. También podés descargar la lista.' },
-  { ancla: 'tareas', titulo: 'Tareas', texto: 'Acá está lo que agendaste con cada contacto. Las de hoy y las vencidas aparecen primero.' },
-  { ancla: 'usuarios', titulo: 'Usuarios', texto: 'Acá das de alta a la gente de Ingeref y elegís de qué líneas recibe avisos por mail. Esta sección la ve solo la agencia.' },
-  { ancla: 'pausar', titulo: 'Pausar agentes', texto: 'Si algo sale mal, este botón frena a los dos agentes al instante, en todas las charlas. Pide confirmación antes.' },
-  { ancla: 'tema', titulo: 'Claro u oscuro', texto: 'Elegís cómo ver el CRM. En Auto copia lo que use tu computadora o celular.' },
-  { ancla: 'tutorial', titulo: 'Listo', texto: 'Si te queda una duda, dejá el cursor sobre un botón o un título, o tocá el signo de pregunta, y aparece una explicación. Este recorrido lo volvés a ver desde acá.' },
+  { icono: 'hola', titulo: 'Bienvenido al CRM de Ingeref', texto: 'Acá llegan las consultas de WhatsApp e Instagram. Un agente de IA las contesta primero y el equipo sigue con las que valen la pena. En un minuto te mostramos dónde está cada cosa.' },
+  { ancla: 'bandeja', icono: 'bandeja', titulo: 'Bandeja', texto: 'Acá encontrás todas las charlas. Leés, contestás y cargás notas sin salir de la pantalla. Cuando contestás vos, el agente se calla 12 horas en esa charla.' },
+  { ancla: 'embudo', icono: 'embudo', titulo: 'Embudo', texto: 'Acá ves en qué etapa está cada venta: Nuevo, Calificado, Visita o reunión, Presupuesto enviado, Ganado o Perdido. Arrastrás la tarjeta para cambiarla de etapa.' },
+  { ancla: 'contactos', icono: 'contactos', titulo: 'Contactos', texto: 'Acá buscás a cualquier persona por nombre, teléfono, empresa o zona. También podés descargar la lista.' },
+  { ancla: 'tareas', icono: 'tareas', titulo: 'Tareas', texto: 'Acá está lo que agendaste con cada contacto. Las de hoy y las vencidas aparecen primero.' },
+  { ancla: 'usuarios', icono: 'usuarios', titulo: 'Usuarios', texto: 'Acá das de alta a la gente de Ingeref y elegís de qué líneas recibe avisos por mail. Esta sección la ve solo la agencia.' },
+  { ancla: 'pausar', icono: 'pausar', titulo: 'Pausar agentes', texto: 'Si algo sale mal, este botón frena a los dos agentes al instante, en todas las charlas. Pide confirmación antes.' },
+  { ancla: 'tema', icono: 'claro', titulo: 'Claro u oscuro', texto: 'Elegís cómo ver el CRM. En Auto copia lo que use tu computadora o celular.' },
+  { ancla: 'tutorial', icono: 'tutorial', titulo: 'Listo', texto: 'Si te queda una duda, dejá el cursor sobre un botón o un título, o tocá el signo de pregunta, y aparece una explicación. Este recorrido lo volvés a ver desde acá.' },
 ];
