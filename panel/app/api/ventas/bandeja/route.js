@@ -2,6 +2,7 @@ import { getUser, falta2fa } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { leadDe, listarBandeja, chatDe, estadoCharla } from '@/lib/leads';
 import { estadosRespuesta } from '@/lib/alertas';
+import { cuentasDeCharlas } from '@/lib/conexiones';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,12 +26,12 @@ export async function GET(req) {
       chat = { leadId: lead.id, etapa: lead.etapa, mensajes, estado };
     }
   }
-  const filas = await listarBandeja({
+  const [filas, cuentas] = await Promise.all([listarBandeja({
     linea: url.searchParams.get('linea') || '',
     asignado: url.searchParams.get('asignado') || '',
     userId: user.id,
-  });
+  }), cuentasDeCharlas()]);
   const est = filas.length ? await estadosRespuesta(filas.map((l) => l.id)) : {};
   const lista = filas.map((l) => ({ ...l, sem: est[l.id] || null }));
-  return Response.json({ lista, chat }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json({ lista, chat, cuentas }, { headers: { 'Cache-Control': 'no-store' } });
 }

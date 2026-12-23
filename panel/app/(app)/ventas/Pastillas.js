@@ -1,5 +1,5 @@
 import Icono from '../../Icono';
-import { AYUDA_ETAPA } from '@/lib/ayudas';
+import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 
 // Piezas que se repiten en la bandeja, los contactos, las tareas y la ficha. El color de la
 // etapa sale de .kb-<etapa> (globals.css): es el mismo en todas las pantallas.
@@ -21,6 +21,21 @@ export function Canal({ canal, size = 13, conTexto = false }) {
         ? <svg className="icono" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={MARCA[c]} /></svg>
         : <Icono nombre="manual" size={size} />}
       <span className={conTexto ? undefined : 'sr-only'}>{CANAL_LABEL[c]}</span>
+    </span>
+  );
+}
+
+// Por qué cuenta de Ingeref entró la charla, que es también desde la que se contesta. En la
+// lista va corta: el nombre y los últimos cuatro números (o el usuario de Instagram).
+export function Cuenta({ cuenta, canal, corta = false }) {
+  const { nombre, numero } = cuenta || {};
+  const c = cuenta?.canal || canal;
+  const visto = corta && c === 'whatsapp' && numero ? `···${numero.replace(/\D/g, '').slice(-4)}` : numero;
+  return (
+    <span className="cuenta" data-ayuda={[AYUDA.cuentaCharla, corta && numero && `Es ${numero}.`].filter(Boolean).join(' ')}>
+      <Canal canal={c} conTexto={!nombre && !numero} />
+      {nombre && <span>{nombre}</span>}
+      {visto && <span className="cx-numero">{visto}</span>}
     </span>
   );
 }

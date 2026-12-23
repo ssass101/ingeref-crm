@@ -7,7 +7,7 @@ import { fmtHora, fmtDia, diaKey, fmtFecha } from '@/lib/format';
 import Icono from '../../../Icono';
 import Semaforo from '../Semaforo';
 import Ayuda from '../../Ayuda';
-import { Avatar, Canal, Etapa, Linea } from '../Pastillas';
+import { Avatar, Cuenta, Etapa, Linea } from '../Pastillas';
 import { AYUDA } from '@/lib/ayudas';
 
 const CADA_MS = 5000;
@@ -19,8 +19,9 @@ function cuando(ts) {
   return diaKey(d) === diaKey(new Date()) ? fmtHora(d) : fmtFecha(d).slice(0, 5);
 }
 
-export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciales, estadoInicial, etapaLabels, lineaLabels, filtros = {}, configurada, manual }) {
+export default function Bandeja({ listaInicial, leadId, cuentasIniciales, cuentaId, linea, nombre, mensajesIniciales, estadoInicial, etapaLabels, lineaLabels, filtros = {}, configurada, manual }) {
   const [lista, setLista] = useState(listaInicial);
+  const [cuentas, setCuentas] = useState(cuentasIniciales);
   const [mensajes, setMensajes] = useState(mensajesIniciales);
   const [estado, setEstado] = useState(estadoInicial);
   const [texto, setTexto] = useState('');
@@ -41,6 +42,7 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
       if (!r.ok) return;
       const d = await r.json();
       setLista(d.lista || []);
+      if (d.cuentas) setCuentas(d.cuentas);
       if (d.chat && d.chat.leadId === leadId) {
         setEstado(d.chat.estado);
         if (d.chat.mensajes?.length) {
@@ -146,6 +148,7 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
               {l.linea && <Linea linea={l.linea} label={lineaLabels[l.linea]} />}
             </div>
             <div className="bj-etapa">
+              <Cuenta cuenta={cuentas[l.account_id]} canal={l.canal} corta />
               <span className={`dato-icono${l.asignado_nombre ? '' : ' apagado'}`}><Icono nombre="responsable" size={13} />{l.asignado_nombre || 'Sin asignar'}</span>
               {l.sem?.color && <Semaforo s={l.sem} corto />}
             </div>
@@ -168,7 +171,8 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
                 <div>
                   <strong>{nombre}</strong>
                   <div className="bj-etapa">
-                    {actual && <Canal canal={actual.canal} conTexto />}
+                    <Cuenta cuenta={cuentas[cuentaId]} canal={actual?.canal} />
+                    <Linea linea={linea} label={lineaLabels[linea]} />
                     {actual?.sem?.color && <Semaforo s={actual.sem} />}
                   </div>
                 </div>

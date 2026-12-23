@@ -132,7 +132,7 @@ export const PAUSA_HORAS = 12;
 // mensaje y cuantos mensajes del cliente hay sin leer.
 export async function listarBandeja({ linea = '', asignado = '', userId = null } = {}) {
   return q(
-    `SELECT l.id, l.nombre, l.telefono, l.empresa, l.etapa, l.linea, l.origen AS canal,
+    `SELECT l.id, l.account_id, l.nombre, l.telefono, l.empresa, l.etapa, l.linea, l.origen AS canal,
             coalesce(ua.nombre, ua.email) AS asignado_nombre,
             um.ts AS ultimo_ts, um.texto AS ultimo_texto, um.direccion AS ultima_direccion,
             (SELECT count(*)::int FROM hestia.mensajes m

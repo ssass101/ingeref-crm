@@ -4,6 +4,7 @@ import { requireEquipo } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables } from '@/lib/leads';
 import { listarEmbudos, nombresDeEmbudos, datosDeLead } from '@/lib/embudos';
+import { cuentasDeCharlas } from '@/lib/conexiones';
 import { mensajeriaConfigurada } from '@/lib/mensajeria';
 import { fmtFecha } from '@/lib/format';
 import { FormEtapa, FormNota, FormTarea, ListaTareas, FormAsignar } from '../Formularios';
@@ -133,9 +134,10 @@ export default async function BandejaPage({ searchParams }) {
   const [embudos, nombres] = await Promise.all([listarEmbudos(), nombresDeEmbudos()]);
   if (nombres[sp?.linea]) filtros.linea = sp.linea;
   if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
-  const [filas, usuarios] = await Promise.all([
+  const [filas, usuarios, cuentas] = await Promise.all([
     listarBandeja({ ...filtros, userId: user.id }),
     usuariosAsignables(),
+    cuentasDeCharlas(),
   ]);
   const est = filas.length ? await estadosRespuesta(filas.map((l) => l.id)) : {};
   const lista = filas.map((l) => ({ ...l, sem: est[l.id] || null }));
@@ -168,6 +170,9 @@ export default async function BandejaPage({ searchParams }) {
           key={`${lead?.id || 0}-${filtros.linea || ''}-${filtros.asignado || ''}`}
           listaInicial={lista.map((l) => ({ ...l, sin_leer: l.id === lead?.id ? 0 : l.sin_leer }))}
           leadId={conChat ? lead.id : null}
+          cuentasIniciales={cuentas}
+          cuentaId={conChat ? lead.account_id : null}
+          linea={lead?.linea}
           nombre={nombre}
           mensajesIniciales={mensajes}
           estadoInicial={estado}
