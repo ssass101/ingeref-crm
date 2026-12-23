@@ -297,7 +297,7 @@ export function mailAlerta({ lead, alerta }) {
   const intro = calif
     ? 'El agente lo calificó y está esperando que alguien del equipo lo contacte.'
     : `Pasaron ${SIN_RESPUESTA_MIN} minutos y nadie lo contactó todavía.`;
-  const linea = (lead.linea_nombre || 'Sin línea').toUpperCase();
+  const linea = (lead.linea_nombre || 'Sin línea de negocio').toUpperCase();
   const esIg = lead.origen === 'instagram';
   const html =
     `<div style="font-family:Arial,Helvetica,sans-serif;color:#1a1d23;max-width:520px;margin:0 auto">` +

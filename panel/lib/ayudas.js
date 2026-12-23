@@ -8,15 +8,15 @@ export const AYUDA = {
   embudo: 'Los contactos ordenados por etapa, de Nuevo a Ganado. Sirve para ver de un vistazo en qué está cada venta.',
   contactos: 'La lista de todas las personas, con buscador y filtros. También muestra cuántos contactos trajo cada campaña.',
   tareas: 'Lo que quedó agendado con cada contacto: llamar, visitar, mandar un presupuesto. El número rojo cuenta las de hoy y las vencidas.',
-  usuarios: 'Quién puede entrar al CRM, con qué permisos y de qué líneas recibe avisos por mail. Solo lo ve la agencia.',
-  embudos: 'Qué datos se piden en cada línea y quién los completa. También se crean campos propios y embudos nuevos. Solo lo ve la agencia.',
+  usuarios: 'Quién puede entrar al CRM, con qué permisos y de qué líneas de negocio recibe avisos por mail. Solo lo ve la agencia.',
+  embudos: 'Qué datos se piden en cada línea de negocio y quién los completa. También se crean campos propios y embudos nuevos. Solo lo ve la agencia.',
   pausarAgentes: 'Freno de emergencia: todos los agentes dejan de contestar en todas las charlas hasta que los reanudes. Para frenar una sola charla, usá los botones de esa charla.',
   tema: 'Claro u Oscuro lo dejan fijo. Auto copia lo que tenga configurado tu computadora o celular. Se guarda en este navegador.',
   cuenta: 'Tu cuenta: cambiar la contraseña y configurar la verificación en dos pasos.',
   tutorial: 'Vuelve a mostrar el recorrido por el CRM. Podés cerrarlo cuando quieras.',
 
   // Filtros
-  filtroLinea: 'Muestra solo los contactos de una línea de negocio. La línea la pone el agente según la charla y se corrige en Datos.',
+  filtroLinea: 'Muestra solo los contactos de una línea de negocio. La pone el agente según la charla y se corrige en Datos.',
   filtroAsignado: 'Muestra los contactos según quién los atiende. «Asignados a mí» son los tuyos y «Sin asignar», los que todavía no tomó nadie.',
   cargarContacto: 'Para sumar a mano a alguien que llegó por otro lado: una llamada, un mail o una recomendación. Queda asignado a vos.',
 
@@ -42,7 +42,7 @@ export const AYUDA = {
   tarea: 'Agendá el próximo paso con este contacto. Aparece en Tareas el día que elijas.',
   notas: 'Apuntes internos del equipo. El cliente no los ve.',
   datos: 'La IA los completa leyendo la charla. Los que cargó ella dicen «IA»: tocá esa marca para ver la frase de donde salió y confirmarlo. Lo que corrige el equipo no se pisa.',
-  oportunidades: 'Otros pedidos de la misma persona, en esta línea o en otra. Cada uno tiene su etapa, su monto y su responsable, y comparten los datos del contacto y la empresa.',
+  oportunidades: 'Otros pedidos de la misma persona, en esta línea de negocio o en otra. Cada uno tiene su etapa, su monto y su responsable, y comparten los datos del contacto y la empresa.',
   historial: 'Todo lo que pasó con este contacto, con fecha y autor: etapas, notas, tareas y avisos.',
 
   // Contactos
@@ -54,7 +54,7 @@ export const AYUDA = {
 
   // Usuarios
   rol: 'Equipo Ingeref usa la bandeja, el embudo, los contactos y las tareas. La agencia, además, administra usuarios y puede pausar los agentes.',
-  avisos: 'De qué líneas le llegan mails: contacto calificado y contacto sin respuesta. El resumen diario le llega a quien tenga marcada al menos una.',
+  avisos: 'De qué líneas de negocio le llegan mails: contacto calificado y contacto sin respuesta. El resumen diario le llega a quien tenga marcada al menos una.',
   dosPasos: 'Un código del celular que se pide además de la contraseña. «Resetear» lo borra para configurarlo de nuevo, por ejemplo si cambió de teléfono.',
 };
 
@@ -78,8 +78,8 @@ export const PASOS_TUTORIAL = [
   { ancla: 'embudo', icono: 'embudo', titulo: 'Embudo', texto: 'Acá ves en qué etapa está cada venta: Nuevo, Calificado, Visita o reunión, Presupuesto enviado, Ganado o Perdido. Arrastrás la tarjeta para cambiarla de etapa.' },
   { ancla: 'contactos', icono: 'contactos', titulo: 'Contactos', texto: 'Acá buscás a cualquier persona por nombre, teléfono, empresa o zona. También podés descargar la lista.' },
   { ancla: 'tareas', icono: 'tareas', titulo: 'Tareas', texto: 'Acá está lo que agendaste con cada contacto. Las de hoy y las vencidas aparecen primero.' },
-  { ancla: 'usuarios', icono: 'usuarios', titulo: 'Usuarios', texto: 'Acá das de alta a la gente de Ingeref y elegís de qué líneas recibe avisos por mail. Esta sección la ve solo la agencia.' },
-  { ancla: 'embudos', icono: 'embudos', titulo: 'Embudos y datos', texto: 'Elegís qué datos se piden en cada línea y si los pregunta la IA, los anota o los carga el equipo. También creás campos propios y embudos nuevos.' },
+  { ancla: 'usuarios', icono: 'usuarios', titulo: 'Usuarios', texto: 'Acá das de alta a la gente de Ingeref y elegís de qué líneas de negocio recibe avisos por mail. Esta sección la ve solo la agencia.' },
+  { ancla: 'embudos', icono: 'embudos', titulo: 'Embudos y datos', texto: 'Elegís qué datos se piden en cada línea de negocio y si los pregunta la IA, los anota o los carga el equipo. También creás campos propios y embudos nuevos.' },
   { ancla: 'pausar', icono: 'pausar', titulo: 'Pausar agentes', texto: 'Si algo sale mal, este botón frena a todos los agentes al instante, en todas las charlas. Pide confirmación antes.' },
   { ancla: 'tema', icono: 'claro', titulo: 'Claro u oscuro', texto: 'Elegís cómo ver el CRM. En Auto copia lo que use tu computadora o celular.' },
   { ancla: 'tutorial', icono: 'tutorial', titulo: 'Listo', texto: 'Si te queda una duda, dejá el cursor sobre un botón o un título, o tocá el signo de pregunta, y aparece una explicación. Este recorrido lo volvés a ver desde acá.' },

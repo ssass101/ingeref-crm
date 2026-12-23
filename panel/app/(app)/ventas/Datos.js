@@ -115,7 +115,7 @@ function Editor({ leadId, linea, campos, embudos, cerrar }) {
     <form onSubmit={enviar(accion)} className="form-mini">
       <input type="hidden" name="lead_id" value={leadId} />
       <input type="hidden" name="o_linea" value={foto.linea} />
-      <label>Línea<SelectLinea embudos={embudos} defaultValue={foto.linea} /></label>
+      <label>Línea de negocio<SelectLinea embudos={embudos} defaultValue={foto.linea} /></label>
       <Campos campos={foto.campos} />
       <div className="row" style={{ gap: 6 }}>
         <button className="small primary" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Guardar datos'}</button>
@@ -159,7 +159,7 @@ export function FormNuevoLead({ etapas, embudos, campos }) {
   const [linea, setLinea] = useState('');
   return (
     <form onSubmit={enviar(accion)} className="card form-mini" style={{ maxWidth: 520 }}>
-      <label>Línea<SelectLinea embudos={embudos} value={linea} onChange={(e) => setLinea(e.target.value)} /></label>
+      <label>Línea de negocio<SelectLinea embudos={embudos} value={linea} onChange={(e) => setLinea(e.target.value)} /></label>
       <Campos campos={campos[linea] || campos['']} />
       <label>Etapa
         <select name="etapa" defaultValue="nuevo">
@@ -180,7 +180,7 @@ export function FormOportunidad({ leadId, embudos }) {
       <form onSubmit={enviar(accion)} className="form-mini" style={{ marginTop: 8 }}>
         <input type="hidden" name="lead_id" value={leadId} />
         <p className="nota-meta" style={{ margin: 0 }}>Otro pedido de la misma persona. Los mensajes nuevos de la charla pasan a contar para este.</p>
-        <label>Línea<SelectLinea embudos={embudos} defaultValue="" /></label>
+        <label>Línea de negocio<SelectLinea embudos={embudos} defaultValue="" /></label>
         <label>Qué necesita<input name="necesidad" maxLength={500} /></label>
         <button className="small" disabled={pendiente}>{pendiente ? 'Creando…' : 'Crear oportunidad'}</button>
         <Estado estado={estado} />

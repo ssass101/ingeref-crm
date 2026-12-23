@@ -26,7 +26,7 @@ function textoEvento(e, nombres) {
     return e.detalle ? `${base} (${e.detalle})` : base;
   }
   if (e.tipo === 'nota') return 'Nota agregada';
-  if (e.tipo === 'linea') return `Línea: ${nombres[e.a] || e.a || 'sin definir'}`;
+  if (e.tipo === 'linea') return `Línea de negocio: ${nombres[e.a] || e.a || 'sin definir'}`;
   return e.detalle || e.tipo;
 }
 
@@ -190,7 +190,7 @@ export default async function BandejaPage({ searchParams }) {
               </p>
               <p className="nota-meta" style={{ margin: '0 0 8px' }}>
                 {lead.canal === 'instagram' ? 'Instagram' : lead.origen === 'manual' ? 'Cargado a mano' : 'WhatsApp'}
-                {' · '}{lead.linea ? nombres[lead.linea] : 'Línea sin definir'}
+                {' · '}{lead.linea ? nombres[lead.linea] : 'Línea de negocio sin definir'}
               </p>
               <div className="d-tit" style={{ fontSize: 13 }}>Asignado a<Ayuda tema="la asignación" texto={AYUDA.asignado} /></div>
               <FormAsignar key={`a-${lead.id}-${lead.asignado_a || 0}`} leadId={lead.id} asignado={lead.asignado_a} usuarios={usuarios} />

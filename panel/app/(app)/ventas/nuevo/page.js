@@ -13,7 +13,7 @@ export default async function NuevoLead() {
     <>
       <p style={{ margin: '0 0 8px' }}><Link href="/ventas">← Ventas</Link></p>
       <h1>Cargar contacto</h1>
-      <p className="sub">Para alguien que llegó por otro lado: mail, llamada o recomendación. Elegí la línea y aparecen los datos que usa. Si el celular ya existe, se suma como otra oportunidad de ese contacto.</p>
+      <p className="sub">Para alguien que llegó por otro lado: mail, llamada o recomendación. Elegí la línea de negocio y aparecen los datos que usa. Si el celular ya existe, se suma como otra oportunidad de ese contacto.</p>
       <FormNuevoLead etapas={ETAPAS} embudos={embudos} campos={campos} />
     </>
   );

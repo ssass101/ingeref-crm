@@ -21,7 +21,7 @@ export default async function Usuarios() {
   return (
     <>
       <h1>Usuarios</h1>
-      <p className="sub">Quién entra al CRM. El equipo de Ingeref ve todos los contactos; la agencia además administra usuarios y pausa los agentes. Los avisos por mail (contacto calificado, sin respuesta, resumen diario) le llegan a cada usuario según las líneas marcadas.</p>
+      <p className="sub">Quién entra al CRM. El equipo de Ingeref ve todos los contactos; la agencia además administra usuarios y pausa los agentes. Los avisos por mail (contacto calificado, sin respuesta, resumen diario) le llegan a cada usuario según las líneas de negocio marcadas.</p>
 
       <div className="card table-wrap" style={{ padding: 0 }}>
         <table>

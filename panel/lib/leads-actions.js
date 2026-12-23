@@ -235,7 +235,7 @@ export async function crearOportunidad(prev, formData) {
   let nuevo;
   try {
     const linea = await lineaDelForm(formData);
-    if (!linea) return { error: 'Elegí la línea.' };
+    if (!linea) return { error: 'Elegí la línea de negocio.' };
     nuevo = await enTransaccion(async (cx) => {
       const { rows: [l] } = await cx.query('SELECT account_id, conversation_id, contacto_id, origen, leido_hasta FROM hestia.leads WHERE id = $1 FOR UPDATE', [id]);
       if (!l) return null;

@@ -27,9 +27,9 @@ export default function Filtros({ base, filtros = {}, usuarios = [], embudos = [
     <div className="filtros-barra" role="group" aria-label="Filtros">
       {children}
       <div className="filtro">
-        <div className="filtro-tit"><label htmlFor="filtro-linea">Línea</label><Ayuda tema="el filtro por línea" texto={AYUDA.filtroLinea} /></div>
+        <div className="filtro-tit"><label htmlFor="filtro-linea">Línea de negocio</label><Ayuda tema="el filtro por línea" texto={AYUDA.filtroLinea} /></div>
         <select id="filtro-linea" className={actuales.linea ? 'puesto' : undefined} value={actuales.linea || ''} onChange={elegir('linea')}>
-          <option value="">Todas las líneas</option>
+          <option value="">Todas</option>
           {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
       </div>
