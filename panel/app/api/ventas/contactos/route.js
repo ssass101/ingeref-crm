@@ -19,7 +19,7 @@ export async function GET(req) {
   }
   const sp = new URL(req.url).searchParams;
   const filas = await listarContactos({ q: sp.get('q') || '', etapa: sp.get('etapa') || '', origen: sp.get('origen') || '', campana: sp.get('campana') || '', linea: sp.get('linea') || '' });
-  const cab = ['Nombre', 'Teléfono', 'Empresa', 'Zona', 'Línea', 'Etapa', 'Origen', 'Campaña', 'Conjunto', 'Anuncio', 'Id anuncio', 'Alta', 'Último contacto', 'Charlas', 'Tareas pendientes'];
+  const cab = ['Nombre', 'Teléfono', 'Empresa', 'Zona', 'Línea de negocio', 'Etapa', 'Origen', 'Campaña', 'Conjunto', 'Anuncio', 'Id anuncio', 'Alta', 'Último contacto', 'Charlas', 'Tareas pendientes'];
   const lineas = filas.map((c) => [
     c.nombre, c.telefono, c.empresa, c.ciudad, LINEA_LABEL[c.linea] || '', ETAPA_LABEL[c.etapa] || c.etapa,
     c.origen === 'manual' ? 'A mano' : c.origen_tipo === 'ad' ? 'Anuncio' : c.origen_tipo ? 'Orgánico' : '',

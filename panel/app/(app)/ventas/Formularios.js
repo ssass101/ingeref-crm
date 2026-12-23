@@ -47,7 +47,7 @@ export function FormNota({ leadId }) {
 function CamposDatos({ d = {} }) {
   return (
     <>
-      <label>Línea
+      <label>Línea de negocio
         <select name="linea" defaultValue={d.linea || ''}>
           <option value="">Sin definir</option>
           {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}

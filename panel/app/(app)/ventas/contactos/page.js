@@ -52,9 +52,9 @@ export default async function Contactos({ searchParams }) {
           {ETAPAS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
         </select>
         </label>
-        <label className="filtro"><span className="filtro-tit">Línea</span>
+        <label className="filtro"><span className="filtro-tit">Línea de negocio</span>
         <select name="linea" className={filtros.linea ? 'puesto' : undefined} defaultValue={filtros.linea}>
-          <option value="">Todas las líneas</option>
+          <option value="">Todas</option>
           {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}
         </select>
         </label>
@@ -79,7 +79,7 @@ export default async function Contactos({ searchParams }) {
         <table>
           <thead>
             <tr>
-              <th>Nombre</th><th>Teléfono</th><th>Empresa</th><th>Zona</th><th>Línea</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></th><th>Tareas</th>
+              <th>Nombre</th><th>Teléfono</th><th>Empresa</th><th>Zona</th><th>Línea de negocio</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></th><th>Tareas</th>
             </tr>
           </thead>
           <tbody>

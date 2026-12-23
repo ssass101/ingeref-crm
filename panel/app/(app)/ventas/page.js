@@ -49,7 +49,7 @@ export default async function Ventas({ searchParams }) {
         <div>
           <h1>Embudo</h1>
           <p className="sub">
-            Contactos de las tres líneas. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
+            Contactos de las tres líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
           </p>
         </div>
         <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
