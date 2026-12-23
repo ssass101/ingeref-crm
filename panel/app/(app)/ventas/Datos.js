@@ -157,10 +157,19 @@ export function FichaDatos({ leadId, linea, campos, embudos, colegas }) {
 export function FormNuevoLead({ etapas, embudos, campos }) {
   const [estado, accion, pendiente] = useActionState(crearLeadManual, null);
   const [linea, setLinea] = useState('');
+  const suyos = campos[linea] || campos[''];
+  const principal = (c) => c.fijo || c.modo === 'pregunta';
+  const resto = suyos.filter((c) => !principal(c));
   return (
     <form onSubmit={enviar(accion)} className="card form-mini" style={{ maxWidth: 520 }}>
       <label>Línea de negocio<SelectLinea embudos={embudos} value={linea} onChange={(e) => setLinea(e.target.value)} /></label>
-      <Campos campos={campos[linea] || campos['']} />
+      <Campos campos={suyos.filter(principal)} />
+      {resto.length > 0 && (
+        <details>
+          <summary className="dt-mas">Más datos</summary>
+          <div className="form-mini" style={{ marginTop: 8 }}><Campos campos={resto} /></div>
+        </details>
+      )}
       <label>Etapa
         <select name="etapa" defaultValue="nuevo">
           {etapas.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
