@@ -14,7 +14,7 @@ import { AYUDA } from '@/lib/ayudas';
 
 export const dynamic = 'force-dynamic';
 
-const ORIGENES = [['', 'Todos los orígenes'], ['anuncio', 'Anuncio'], ['organico', 'Orgánico'], ['manual', 'Cargado a mano']];
+const ORIGENES = [['', 'Todos'], ['anuncio', 'Anuncio'], ['organico', 'Orgánico'], ['manual', 'Cargado a mano']];
 
 function Origen({ c }) {
   if (c.origen === 'manual') return <span className="dato-icono"><Icono nombre="manual" size={14} />A mano</span>;
@@ -59,7 +59,7 @@ export default async function Contactos({ searchParams }) {
         </label>
         <label className="filtro"><span className="filtro-tit">Etapa</span>
         <select name="etapa" className={filtros.etapa ? 'puesto' : undefined} defaultValue={filtros.etapa}>
-          <option value="">Todas las etapas</option>
+          <option value="">Todas</option>
           {ETAPAS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
         </select>
         </label>
@@ -83,7 +83,7 @@ export default async function Contactos({ searchParams }) {
         {campanas.length > 0 && (
           <label className="filtro"><span className="filtro-tit">Campaña</span>
           <select name="campana" className={filtros.campana ? 'puesto' : undefined} defaultValue={filtros.campana}>
-            <option value="">Todas las campañas</option>
+            <option value="">Todas</option>
             {campanas.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           </label>
