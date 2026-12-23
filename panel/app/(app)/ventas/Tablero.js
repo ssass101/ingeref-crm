@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { moverEtapa } from '@/lib/leads-actions';
 import Semaforo from './Semaforo';
+import Ayuda from '../Ayuda';
+import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 
 const fmtCorto = (iso) => {
   if (!iso) return '';
@@ -81,8 +83,8 @@ export default function Tablero({ etapas, tarjetas }) {
                 setArrastrando(null);
               }}
             >
-              <header className="kb-head">
-                <span>{e.label}</span>
+              <header className="kb-head" data-ayuda={AYUDA_ETAPA[e.key]}>
+                <span>{e.label}<Ayuda tema={`la etapa ${e.label}`} texto={AYUDA_ETAPA[e.key]} /></span>
                 <span className="kb-n">{lista.length}</span>
               </header>
               <div className="kb-lista">
@@ -108,16 +110,17 @@ export default function Tablero({ etapas, tarjetas }) {
                     </Link>
                     <div className="kb-pie">
                       {t.origen === 'anuncio' ? (
-                        <span className="badge anuncio kb-campana" title={t.campana ? `Campaña: ${t.campana}` : 'Vino de un anuncio'}>
+                        <span className="badge anuncio kb-campana" data-ayuda={t.campana ? `Llegó por la campaña «${t.campana}».` : AYUDA.origenAnuncio}>
                           {t.campana || 'Anuncio'}
                         </span>
                       )
-                        : t.origen === 'organico' ? <span className="badge organico">Orgánico</span> : null}
-                      <span className="kb-dias" title="Días en esta etapa">{t.diasEnEtapa} d</span>
+                        : t.origen === 'organico' ? <span className="badge organico" data-ayuda={AYUDA.origenOrganico}>Orgánico</span> : null}
+                      <span className="kb-dias" data-ayuda={AYUDA.dias}>{t.diasEnEtapa} d</span>
                       <label className="sr-only" htmlFor={`mover-${t.id}`}>Mover a</label>
                       <select
                         id={`mover-${t.id}`}
                         className="kb-mover"
+                        data-ayuda={AYUDA.moverA}
                         value={t.etapa}
                         onChange={(ev) => mover(t.id, ev.target.value)}
                       >

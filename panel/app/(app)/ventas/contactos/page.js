@@ -5,6 +5,8 @@ import { fmtFecha } from '@/lib/format';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
+import Ayuda from '../../Ayuda';
+import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,8 +36,8 @@ export default async function Contactos({ searchParams }) {
           <p className="sub">Todas las personas que escribieron o cargaste a mano. Si alguien escribió más de una vez, aparece una sola vez.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small">Exportar CSV</a>
-          <Link href="/ventas/nuevo" className="btn small primary">Cargar contacto</Link>
+          <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small" data-ayuda={AYUDA.exportar}>Exportar CSV</a>
+          <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}>Cargar contacto</Link>
         </div>
       </div>
 
@@ -66,7 +68,7 @@ export default async function Contactos({ searchParams }) {
         <table>
           <thead>
             <tr>
-              <th>Nombre</th><th>Teléfono</th><th>Empresa</th><th>Zona</th><th>Línea</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta</th><th>Tareas</th>
+              <th>Nombre</th><th>Teléfono</th><th>Empresa</th><th>Zona</th><th>Línea</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></th><th>Tareas</th>
             </tr>
           </thead>
           <tbody>
@@ -83,7 +85,7 @@ export default async function Contactos({ searchParams }) {
                 <td>{c.empresa || '—'}</td>
                 <td>{c.ciudad || '—'}</td>
                 <td>{LINEA_LABEL[c.linea] || '—'}</td>
-                <td><span className="badge">{ETAPA_LABEL[c.etapa] || c.etapa}</span></td>
+                <td><span className="badge" data-ayuda={AYUDA_ETAPA[c.etapa]}>{ETAPA_LABEL[c.etapa] || c.etapa}</span></td>
                 <td title={[c.conjunto && `Conjunto: ${c.conjunto}`, c.anuncio && `Anuncio: ${c.anuncio}`].filter(Boolean).join('\n') || undefined}>{origenDe(c)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtFecha(c.ultimo_contacto)}</td>
                 <td>{est[c.id]?.color ? <Semaforo s={est[c.id]} corto /> : est[c.id]?.primerContacto ? <span className="nota-meta">Contactado {fmtFecha(est[c.id].primerContacto)}</span> : ''}</td>
@@ -97,7 +99,7 @@ export default async function Contactos({ searchParams }) {
 
       {resumen.length > 0 && (
         <>
-          <h2 className="bloque" style={{ marginTop: 24 }}>Por campaña <span>últimos 90 días · cuántos leads trajo cada una y hasta dónde llegaron</span></h2>
+          <h2 className="bloque" style={{ marginTop: 24 }}>Por campaña <span>últimos 90 días · cuántos leads trajo cada una y hasta dónde llegaron</span><Ayuda tema="el resumen por campaña" texto={AYUDA.campanas} /></h2>
           <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
             <table className="resumen-campanas">
               <thead>

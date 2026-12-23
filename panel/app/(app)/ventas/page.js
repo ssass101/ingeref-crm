@@ -4,6 +4,7 @@ import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosVi
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 import Filtros from './Filtros';
 import Tablero from './Tablero';
+import { AYUDA } from '@/lib/ayudas';
 import { estadosRespuesta } from '@/lib/alertas';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +53,7 @@ export default async function Ventas({ searchParams }) {
           </p>
         </div>
         <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
-          <Link href="/ventas/nuevo" className="btn small primary">Cargar contacto</Link>
+          <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}>Cargar contacto</Link>
           <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} />
         </div>
       </div>

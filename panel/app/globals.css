@@ -1183,3 +1183,49 @@ h2.bloque span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .topbar button, .topbar .btn { border-radius: 4px; padding: 3px 10px; font-size: 12.5px; }
 .topbar strong { font-weight: 600; letter-spacing: -0.01em; }
 .msg-foto { display: block; max-width: 240px; max-height: 240px; border-radius: 8px; margin: 4px 0; }
+
+/* Los links con forma de botón ocupan su alto real (antes se pisaban con lo de abajo). */
+.btn { display: inline-block; }
+
+/* ---- Selector de tema: tres opciones a la vista ---- */
+.tema { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; padding: 2px; gap: 2px; background: var(--bg); }
+.topbar .tema button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--muted); padding: 3px 8px; font-size: 12.5px; font-weight: 500; }
+.topbar .tema button:hover { color: var(--text); }
+.topbar .tema button[aria-pressed='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+
+/* ---- Ayudas: signo de pregunta y globo ---- */
+button.ayuda-q {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; margin-left: 6px; flex: none;
+  border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--muted);
+  font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: 0; vertical-align: 1px; cursor: help; position: relative;
+}
+button.ayuda-q:hover, button.ayuda-q:focus-visible { color: var(--brand); border-color: var(--brand); }
+button.ayuda-q::after { content: ''; position: absolute; inset: -8px; } /* zona para el dedo */
+.globo-ayuda {
+  position: fixed; z-index: 60; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px;
+  background: var(--surface); color: var(--text); border: 1px solid color-mix(in srgb, var(--muted) 55%, var(--line)); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); pointer-events: none;
+  font: 400 13px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* ---- Tutorial ---- */
+.sidebar .pie-lateral { margin-top: auto; }
+.sidebar .pie-lateral .pie-legal { margin-top: 10px; }
+.sidebar button.ver-tutorial { width: 100%; text-align: left; border: 1px solid var(--sb-line); border-radius: 4px; background: none; color: var(--sb-strong); font-size: 13px; font-weight: 500; padding: 7px 10px; }
+.sidebar button.ver-tutorial:hover { background: var(--sb-hover); }
+.tour { position: fixed; inset: 0; z-index: 70; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.tour-luz { position: fixed; border-radius: 8px; box-shadow: 0 0 0 200vmax rgba(8, 12, 22, 0.62); outline: 2px solid #fff; transition: left .2s, top .2s, width .2s, height .2s; }
+.tour-luz.sin-ancla { left: 50%; top: 50%; width: 0; height: 0; outline: 0; }
+.tour-tarjeta { position: fixed; width: min(340px, calc(100vw - 24px)); padding: 16px 18px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3); }
+.tour-tarjeta h2 { margin: 0 0 6px; font-size: 16px; letter-spacing: -0.01em; }
+.tour-tarjeta p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.tour-pie { display: flex; align-items: center; gap: 8px; }
+.tour-cuenta { margin-right: auto; font-size: 12px; color: var(--muted); }
+.tour-pie button { border-radius: 4px; }
+.tour-pie button.tour-saltar { border-color: transparent; background: none; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .tour-luz { transition: none; } }
+@media (max-width: 860px) {
+  .sidebar .pie-lateral { margin: 0; display: flex; align-items: center; gap: 12px; }
+  .sidebar .pie-lateral .pie-legal { margin: 0; padding: 0; border: 0; }
+  .sidebar button.ver-tutorial { width: auto; padding: 4px 10px; }
+}

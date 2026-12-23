@@ -367,6 +367,13 @@ export async function resetear2FA(formData) {
   revalidatePath('/admin/usuarios');
 }
 
+// ---------- Tutorial ----------
+
+export async function marcarTutorialVisto() {
+  const user = await requireUser();
+  await q('UPDATE hestia.usuarios SET tutorial_visto_en = now() WHERE id = $1 AND tutorial_visto_en IS NULL', [user.id]);
+}
+
 // ---------- Pausa de emergencia (frena a los dos agentes) ----------
 
 async function setPausaGlobal(valor) {

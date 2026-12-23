@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { enviarMensaje, pausarAgente, retomarAgente } from '@/lib/leads-actions';
 import { fmtHora, fmtDia, diaKey, fmtFecha } from '@/lib/format';
 import Semaforo from '../Semaforo';
+import { AYUDA } from '@/lib/ayudas';
 
 const CADA_MS = 5000;
 const TITULO = 'Bandeja · Ingeref';
@@ -158,18 +159,18 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
               <div className="bj-agente">
                 {pausado ? (
                   <>
-                    <span className="badge" title={estado.corte ? 'El agente mandó un cierre y no vuelve a responder en esta charla.' : undefined}>
+                    <span className="badge" data-ayuda={estado.corte ? 'El agente mandó un cierre y no vuelve a responder en esta charla.' : AYUDA.agente}>
                       {estado.corte
                         ? `Cortada: ${estado.corte}`
                         : <>Agente en pausa{estado.pausaIndefinida ? '' : ` hasta las ${fmtHora(estado.pausaHasta)}`}</>}
                     </span>
-                    <button type="button" className="small" onClick={() => pausa('retomar')}>Retomar agente</button>
+                    <button type="button" className="small" data-ayuda={AYUDA.retomar} onClick={() => pausa('retomar')}>Retomar agente</button>
                   </>
                 ) : (
                   <>
-                    <span className="badge ok">Agente activo</span>
-                    <button type="button" className="small" onClick={() => pausa(12)}>Pausar 12 h</button>
-                    <button type="button" className="small" onClick={() => pausa(null)}>Pausar hasta retomarlo</button>
+                    <span className="badge ok" data-ayuda={AYUDA.agente}>Agente activo</span>
+                    <button type="button" className="small" data-ayuda={AYUDA.pausar12} onClick={() => pausa(12)}>Pausar 12 h</button>
+                    <button type="button" className="small" data-ayuda={AYUDA.pausarSiempre} onClick={() => pausa(null)}>Pausar hasta retomarlo</button>
                   </>
                 )}
               </div>

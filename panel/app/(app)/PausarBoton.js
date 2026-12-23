@@ -3,11 +3,11 @@
 import { useState } from 'react';
 
 // Boton de dos pasos: el primer clic pide confirmacion, el segundo ejecuta la accion del servidor.
-export default function PausarBoton({ action, label, pregunta, confirmar, cancelar = 'Cancelar', title }) {
+export default function PausarBoton({ action, label, pregunta, confirmar, cancelar = 'Cancelar', ayuda }) {
   const [paso, setPaso] = useState(0);
   if (paso === 0) {
     return (
-      <button type="button" className="small danger" title={title} onClick={() => setPaso(1)}>
+      <button type="button" className="small danger" data-tour="pausar" data-ayuda={ayuda} onClick={() => setPaso(1)}>
         {label}
       </button>
     );

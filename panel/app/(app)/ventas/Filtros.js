@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { AYUDA } from '@/lib/ayudas';
+import Ayuda from '../Ayuda';
 
 // Filtros de linea y asignado, como links (sin JS). Se comparten entre bandeja y tablero.
 export default function Filtros({ base, filtros = {}, usuarios = [] }) {
@@ -18,6 +20,7 @@ export default function Filtros({ base, filtros = {}, usuarios = [] }) {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {chip(!filtros.linea, url({ linea: '' }), 'Todas las líneas')}
         {LINEAS.map((l) => chip(filtros.linea === l, url({ linea: l }), LINEA_LABEL[l]))}
+        <Ayuda tema="el filtro por línea" texto={AYUDA.filtroLinea} />
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {chip(!a, url({ asignado: '' }), 'Todos')}
@@ -25,6 +28,7 @@ export default function Filtros({ base, filtros = {}, usuarios = [] }) {
         {chip(a === 'nadie', url({ asignado: 'nadie' }), 'Sin asignar')}
         {usuarios.length > 0 && usuarios.length <= 8 &&
           usuarios.map((u) => chip(a === String(u.id), url({ asignado: String(u.id) }), u.nombre))}
+        <Ayuda tema="el filtro por responsable" texto={AYUDA.filtroAsignado} />
       </div>
     </div>
   );
