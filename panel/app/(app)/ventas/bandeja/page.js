@@ -160,7 +160,7 @@ export default async function BandejaPage({ searchParams }) {
 
       <div className="bandeja">
         <Bandeja
-          key={lead?.id || 0}
+          key={`${lead?.id || 0}-${filtros.linea || ''}-${filtros.asignado || ''}`}
           listaInicial={lista.map((l) => ({ ...l, sin_leer: l.id === lead?.id ? 0 : l.sin_leer }))}
           leadId={conChat ? lead.id : null}
           nombre={nombre}
