@@ -3,6 +3,7 @@ import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
 import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 import Icono from '../../Icono';
+import Encabezado from '../Encabezado';
 import Tablero from './Tablero';
 import { AYUDA } from '@/lib/ayudas';
 import { estadosRespuesta } from '@/lib/alertas';
@@ -45,15 +46,13 @@ export default async function Ventas({ searchParams }) {
 
   return (
     <>
-      <div className="spread">
-        <div>
-          <h1>Embudo</h1>
-          <p className="sub">
-            Contactos de las tres líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
-          </p>
-        </div>
-        <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
-      </div>
+      <Encabezado
+        icono="embudo"
+        titulo="Embudo"
+        acciones={<Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>}
+      >
+        Contactos de las tres líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
+      </Encabezado>
       <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} />
 
       <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
