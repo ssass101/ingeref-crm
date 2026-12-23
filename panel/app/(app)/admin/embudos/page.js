@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { q } from '@/lib/db';
@@ -7,6 +8,7 @@ import Icono from '../../../Icono';
 import Ayuda from '../../Ayuda';
 import Encabezado from '../../Encabezado';
 import { AYUDA } from '@/lib/ayudas';
+import { Conexion, Buscando } from '../../Conexion';
 import { FormCampos, NuevoCampo, CampoPropio, FormEmbudo, NuevoEmbudo } from './Forms';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +53,9 @@ export default async function Embudos({ searchParams }) {
         <div className="card" style={{ maxWidth: 720 }}><NuevoEmbudo agentes={agentes} /></div>
       ) : (
         <>
+          <h2 className="bloque con-icono"><Icono nombre="mensaje" size={17} />Canales conectados a {embudo.nombre}<Ayuda tema="los canales conectados" texto={AYUDA.conexion} /></h2>
+          <Suspense key={`c-${embudo.id}`} fallback={<Buscando />}><Conexion embudos={embudos} embudo={embudo} /></Suspense>
+
           <h2 className="bloque con-icono"><Icono nombre="datos" size={17} />Datos de {embudo.nombre}<Ayuda tema="quién completa cada dato" texto={AYUDA.modoCampo} /></h2>
           <FormCampos key={embudo.id} embudo={embudo.id} campos={campos} />
 

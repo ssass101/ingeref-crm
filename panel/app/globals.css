@@ -1432,3 +1432,22 @@ button.dt-ia > .icono { margin-right: 0; }
 .casillas .icono { color: var(--muted); }
 .tabla-usuarios .casillas { flex-direction: column; margin-bottom: 4px; }
 .vt .grid label { align-content: end; }
+
+/* Canales conectados a cada embudo (Conexion.js). */
+.cx-lista { display: grid; gap: 8px; max-width: 860px; }
+.cx { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.cx-numero { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cx-meta { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
+.cx-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.cx-estado::before { content: ''; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; }
+.cx-conectado { color: var(--ok); } .cx-conectado::before { background: currentColor; }
+.cx-error { color: var(--bad); } .cx-error::before { background: currentColor; border-radius: 2px; }
+.cx-pausado { color: var(--warn); }
+.cx-detalle { color: var(--bad); }
+.cx details { flex-basis: 100%; }
+.cx summary { cursor: pointer; font-weight: 600; color: var(--brand); }
+.cx ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; }
+.cx-tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.cx-tablero li { display: grid; align-content: start; justify-items: start; gap: 4px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.cx-tablero li > strong { display: inline-flex; align-items: center; gap: 6px; }
+.cx-canal { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
