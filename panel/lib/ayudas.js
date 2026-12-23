@@ -10,6 +10,7 @@ export const AYUDA = {
   tareas: 'Lo que quedó agendado con cada contacto: llamar, visitar, mandar un presupuesto. El número rojo cuenta las de hoy y las vencidas.',
   usuarios: 'Quién puede entrar al CRM, con qué permisos y de qué líneas de negocio recibe avisos por mail. Solo lo ve la agencia.',
   embudos: 'Qué datos se piden en cada línea de negocio y quién los completa. También se crean campos propios y embudos nuevos. Solo lo ve la agencia.',
+  conexion: 'El WhatsApp o Instagram por donde entran las consultas de este embudo. El estado se le pregunta a Meta: verde, funciona; rojo, hay algo para arreglar; gris, todavía no hay ninguno o no se pudo comprobar.',
   pausarAgentes: 'Freno de emergencia: todos los agentes dejan de contestar en todas las charlas hasta que los reanudes. Para frenar una sola charla, usá los botones de esa charla.',
   tema: 'Claro u Oscuro lo dejan fijo. Auto copia lo que tenga configurado tu computadora o celular. Se guarda en este navegador.',
   cuenta: 'Tu cuenta: cambiar la contraseña y configurar la verificación en dos pasos.',

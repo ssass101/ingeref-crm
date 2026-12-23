@@ -74,6 +74,11 @@ INSERT INTO hestia.cuentas (account_id, canal, perfil, nombre, waba_id, page_id,
 En WhatsApp el dataset de CAPI es por WABA: para que las campañas B2B y B2C aprendan por
 separado, cada número tiene que estar en su propia WABA (dentro del mismo BM).
 
+El panel muestra en «Embudo» y en «Embudos y datos» qué número o Instagram atiende cada embudo.
+El estado sale de Meta (`panel/lib/conexiones.js`): que el número esté conectado y que la app esté
+suscripta a sus mensajes. Para comprobar esto último en Instagram, `META_TOKEN` necesita además
+`pages_manage_metadata` y `pages_show_list`; sin ellos figura «Sin comprobar».
+
 ## Agentes en n8n
 
 `n8n/workflows/` tiene tres workflows. Se generan con `python3 n8n/generar.py` (editar ahí, no el JSON).

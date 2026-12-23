@@ -1,9 +1,11 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
 import { listarEmbudos, nombresDeEmbudos } from '@/lib/embudos';
 import Icono from '../../Icono';
 import Encabezado from '../Encabezado';
+import { ConexionesTablero, Buscando } from '../Conexion';
 import Tablero from './Tablero';
 import { AYUDA } from '@/lib/ayudas';
 import { estadosRespuesta } from '@/lib/alertas';
@@ -54,6 +56,7 @@ export default async function Ventas({ searchParams }) {
       >
         Contactos de todas las líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
       </Encabezado>
+      <Suspense fallback={<Buscando />}><ConexionesTablero embudos={embudos} esAdmin={user.rol === 'admin'} /></Suspense>
       <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} embudos={embudos} />
 
       <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
