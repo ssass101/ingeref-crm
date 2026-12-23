@@ -2,6 +2,7 @@ import { requireAdmin } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { alternarUsuario, resetear2FA } from '@/lib/actions';
 import { ROL_LABEL } from '@/lib/auth';
+import { listarEmbudos } from '@/lib/embudos';
 import { fmtFecha } from '@/lib/format';
 import { NuevoUsuarioForm, CambiarPasswordForm, LineasForm } from './Forms';
 import Ayuda from '../../Ayuda';
@@ -16,6 +17,7 @@ const Th = ({ icono, children }) => <th><span className="th-icono"><Icono nombre
 
 export default async function Usuarios() {
   const yo = await requireAdmin();
+  const embudos = await listarEmbudos();
   const usuarios = await q(
     `SELECT id, email, nombre, rol, activo, created_at, totp_enabled, avisos_lineas
        FROM hestia.usuarios ORDER BY rol, email`
@@ -51,7 +53,7 @@ export default async function Usuarios() {
                   </div>
                 </td>
                 <td><span className={`pastilla rol-${u.rol}`}><Icono nombre={u.rol === 'admin' ? 'escudo' : 'contactos'} size={13} />{ROL_LABEL[u.rol] || u.rol}</span></td>
-                <td><LineasForm id={u.id} lineas={u.avisos_lineas || []} /></td>
+                <td><LineasForm id={u.id} lineas={u.avisos_lineas || []} embudos={embudos} /></td>
                 <td>
                   {u.activo ? <span className="badge ok">Activo</span> : <span className="badge">Inactivo</span>}
                   {u.id !== yo.id && (
@@ -82,7 +84,7 @@ export default async function Usuarios() {
 
       <h2 className="bloque con-icono"><Icono nombre="agregar" size={17} />Nuevo usuario</h2>
       <div className="card" style={{ maxWidth: 720 }}>
-        <NuevoUsuarioForm />
+        <NuevoUsuarioForm embudos={embudos} />
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 // Tablas y funcion del CRM de Ingeref (heredadas del CRM de ventas de Hestia). Se crean al arrancar el servidor (instrumentation.js).
 //
-// - hestia.leads: un lead por conversacion (cuenta + conversacion), con su etapa del embudo.
+// - hestia.leads: una oportunidad: algo que un contacto quiere, con su linea (embudo) y su
+//   etapa. Una charla puede tener varias a lo largo del tiempo; la `vigente` es la que recibe
+//   los mensajes nuevos. Los datos del contacto y la empresa viven aparte (campos-schema.js).
 // - hestia.lead_notas: notas escritas a mano.
 // - hestia.lead_eventos: historial (alta, cambios de etapa, notas, y mas adelante CAPI y alertas).
 // - hestia.ventas_registrar(...): la unica puerta de entrada desde n8n. Guarda el mensaje en
@@ -21,7 +23,7 @@ export async function migrarLeads(q) {
     email text,
     ciudad text,
     direccion text,
-    linea text CHECK (linea IN ('hvac', 'co2', 'hogar')),
+    linea text,
     segmento text,
     asignado_a integer REFERENCES hestia.usuarios(id) ON DELETE SET NULL,
     ficha jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -31,9 +33,29 @@ export async function migrarLeads(q) {
     motivo_perdida text,
     origen text NOT NULL DEFAULT 'whatsapp',
     creado_en timestamptz NOT NULL DEFAULT now(),
-    actualizado_en timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (account_id, conversation_id)
+    actualizado_en timestamptz NOT NULL DEFAULT now()
   )`);
+  // Oportunidades: contacto, datos propios y cual es la vigente de cada charla.
+  // desde_mensaje: los mensajes anteriores son de la oportunidad previa. extraido_*: hasta que
+  // mensaje leyo la IA (extractor.js).
+  await q(`ALTER TABLE hestia.leads
+    ADD COLUMN IF NOT EXISTS contacto_id integer REFERENCES hestia.contactos(id),
+    ADD COLUMN IF NOT EXISTS datos jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS fuentes jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS vigente boolean NOT NULL DEFAULT true,
+    ADD COLUMN IF NOT EXISTS desde_mensaje bigint NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS extraido_hasta bigint NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS extraido_intentos smallint NOT NULL DEFAULT 0`);
+  await q('ALTER TABLE hestia.leads DROP CONSTRAINT IF EXISTS leads_account_id_conversation_id_key');
+  await q('CREATE UNIQUE INDEX IF NOT EXISTS leads_vigente_idx ON hestia.leads (account_id, conversation_id) WHERE vigente');
+  await q('CREATE INDEX IF NOT EXISTS leads_contacto_idx ON hestia.leads (contacto_id)');
+  // Las lineas son filas de hestia.embudos: sumar una no requiere tocar el esquema.
+  await q('ALTER TABLE hestia.leads DROP CONSTRAINT IF EXISTS leads_linea_check');
+  await q(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'leads_linea_fkey' AND conrelid = 'hestia.leads'::regclass) THEN
+      ALTER TABLE hestia.leads ADD CONSTRAINT leads_linea_fkey FOREIGN KEY (linea) REFERENCES hestia.embudos(id);
+    END IF;
+  END $$`);
   await q('CREATE INDEX IF NOT EXISTS leads_etapa_idx ON hestia.leads (etapa, actualizado_en DESC)');
   await q('CREATE INDEX IF NOT EXISTS leads_telefono_idx ON hestia.leads (telefono)');
   await q('CREATE INDEX IF NOT EXISTS leads_asignado_idx ON hestia.leads (asignado_a)');
@@ -90,16 +112,16 @@ export async function migrarLeads(q) {
   //   p_event_id:  id del mensaje en Meta (evita duplicados si n8n reintenta)
   //   p_marca:     '' | 'calificado' | 'perdido' | 'corte_insulto' | 'corte_no_cliente'
   //   p_canal:     'whatsapp' | 'instagram'
-  //   p_linea:     '' | 'hvac' | 'co2' | 'hogar' (marca [[LINEA:...]] del agente)
-  //   p_datos:     ficha que arma el agente ([[DATOS:{...}]]): nombre, empresa, cargo, email,
-  //                zona, direccion, segmento y el resto de los datos tecnicos (van a ficha)
+  //   p_linea:     '' o el id de un embudo activo (marca [[LINEA:...]] del agente)
+  //   p_datos:     lo que anoto el agente ([[DATOS:{...}]]): las claves de hestia.campos van a
+  //                su dato, si ese embudo lo tiene prendido; las demas (datos tecnicos), a ficha
   //   p_media_*:   adjunto del mensaje (foto o audio): tipo, id de Meta y mime
   // Corte: el agente mando su ultima respuesta a alguien que insulta o que claramente no es
   // cliente. El lead pasa a Perdido con el motivo y la charla queda en pausa para siempre.
   // Se deshace con "Retomar agente" en la bandeja.
   // El agente solo mueve leads que estan en Nuevo o Calificado. Si ya lo movio una persona
-  // a otra etapa, no lo toca. Tampoco pisa datos que el equipo ya cargo a mano: solo completa
-  // los vacios (la ficha tecnica si se combina, gana lo ultimo que dijo el cliente).
+  // a otra etapa, no lo toca. Tampoco pisa datos que el equipo cargo o corrigio (dato_poner);
+  // en lo demas gana lo ultimo que dijo el cliente.
   await q('DROP FUNCTION IF EXISTS hestia.ventas_registrar(text, text, text, text, text, text, text, text)');
   await q(`CREATE OR REPLACE FUNCTION hestia.ventas_registrar(
       p_account text, p_conv text, p_direccion text, p_texto text,
@@ -118,6 +140,10 @@ export async function migrarLeads(q) {
       v_tel text := nullif(btrim(coalesce(p_tel, '')), '');
       v_canal text := CASE WHEN p_canal = 'instagram' THEN 'instagram' ELSE 'whatsapp' END;
       v_motivo text;
+      v_contacto integer;
+      v_clave text;
+      v_valor text;
+      v_modo text;
     BEGIN
       IF coalesce(p_account, '') = '' OR coalesce(p_conv, '') = '' THEN
         RETURN NULL;
@@ -140,42 +166,56 @@ export async function migrarLeads(q) {
            p_direccion = 'saliente', p_media_tipo, p_media_id, p_media_mime);
       END IF;
 
-      INSERT INTO hestia.leads (account_id, conversation_id, telefono, nombre, origen)
-      VALUES (p_account, p_conv, v_tel, v_nombre, v_canal)
-      ON CONFLICT (account_id, conversation_id) DO UPDATE
-        SET telefono = coalesce(hestia.leads.telefono, EXCLUDED.telefono),
-            nombre = coalesce(hestia.leads.nombre, EXCLUDED.nombre),
-            actualizado_en = now()
-      RETURNING id, etapa, (xmax = 0) INTO v_id, v_etapa, v_nuevo;
-
+      -- Dos mensajes casi juntos de alguien nuevo no tienen que crear dos contactos.
+      PERFORM pg_advisory_xact_lock(hashtext(p_account || '/' || p_conv));
+      UPDATE hestia.leads SET actualizado_en = now()
+       WHERE account_id = p_account AND conversation_id = p_conv AND vigente
+       RETURNING id, etapa INTO v_id, v_etapa;
+      v_nuevo := v_id IS NULL;
       IF v_nuevo THEN
+        v_contacto := hestia.contacto_para(CASE WHEN v_canal = 'whatsapp' THEN coalesce(v_tel, p_conv) END);
+        -- Si el agente de esta cuenta de WhatsApp atiende un solo embudo, ya se sabe cual es.
+        INSERT INTO hestia.leads (account_id, conversation_id, contacto_id, origen, linea)
+        VALUES (p_account, p_conv, v_contacto, v_canal,
+                (SELECT min(e.id) FROM hestia.embudos e JOIN hestia.cuentas c ON c.perfil = e.perfil
+                  WHERE c.account_id = p_account AND c.canal = 'whatsapp' AND e.activo HAVING count(*) = 1))
+        RETURNING id, etapa INTO v_id, v_etapa;
         INSERT INTO hestia.lead_eventos (lead_id, tipo, a, autor) VALUES (v_id, 'alta', 'nuevo', 'agente');
+        INSERT INTO hestia.lead_eventos (lead_id, tipo, a, autor)
+        SELECT v_id, 'linea', linea, 'sistema' FROM hestia.leads WHERE id = v_id AND linea IS NOT NULL;
+        PERFORM hestia.leads_reflejar(v_contacto);
       END IF;
+      PERFORM hestia.dato_poner(v_id, 'telefono', v_tel, 'canal');
+      PERFORM hestia.dato_poner(v_id, 'nombre', v_nombre, 'canal');
 
-      -- Linea: la pone el agente una vez; si el equipo la cambio, se respeta.
-      IF v_linea IN ('hvac', 'co2', 'hogar') THEN
-        UPDATE hestia.leads SET linea = v_linea WHERE id = v_id AND linea IS NULL;
+      -- Linea: la pone el agente una vez, o corrige la que se puso sola; si el equipo la
+      -- cambio, se respeta.
+      IF EXISTS (SELECT 1 FROM hestia.embudos WHERE id = v_linea AND activo) THEN
+        UPDATE hestia.leads l SET linea = v_linea
+         WHERE l.id = v_id AND l.linea IS DISTINCT FROM v_linea
+           AND (l.linea IS NULL
+                OR (SELECT e.autor FROM hestia.lead_eventos e WHERE e.lead_id = l.id AND e.tipo = 'linea'
+                     ORDER BY e.id DESC LIMIT 1) = 'sistema');
         IF FOUND THEN
           INSERT INTO hestia.lead_eventos (lead_id, tipo, a, autor) VALUES (v_id, 'linea', v_linea, 'agente');
         END IF;
       END IF;
 
-      -- Ficha: completa los campos vacios y combina los datos tecnicos.
-      IF v_datos <> '{}'::jsonb THEN
-        UPDATE hestia.leads SET
-          nombre    = coalesce(nombre,    nullif(btrim(v_datos->>'nombre'), '')),
-          empresa   = coalesce(empresa,   nullif(btrim(v_datos->>'empresa'), '')),
-          cargo     = coalesce(cargo,     nullif(btrim(v_datos->>'cargo'), '')),
-          email     = coalesce(email,     nullif(btrim(v_datos->>'email'), '')),
-          ciudad    = coalesce(ciudad,    nullif(btrim(v_datos->>'zona'), '')),
-          direccion = coalesce(direccion, nullif(btrim(v_datos->>'direccion'), '')),
-          segmento  = coalesce(segmento,  nullif(btrim(v_datos->>'segmento'), '')),
-          telefono  = coalesce(telefono,  nullif(btrim(v_datos->>'telefono'), '')),
-          ficha     = ficha || (v_datos - 'nombre' - 'empresa' - 'cargo' - 'email' - 'zona'
-                                        - 'direccion' - 'segmento' - 'telefono'),
-          actualizado_en = now()
-        WHERE id = v_id;
-      END IF;
+      -- Datos: cada uno a su lugar. "empresa" va primero, para que el resto de los datos de la
+      -- empresa caigan en la que corresponde.
+      FOR v_clave, v_valor IN
+        SELECT CASE key WHEN 'segmento' THEN 'rubro' ELSE key END, value FROM jsonb_each_text(v_datos)
+         ORDER BY (key = 'empresa') DESC, key
+      LOOP
+        IF EXISTS (SELECT 1 FROM hestia.campos WHERE clave = v_clave) THEN
+          SELECT modo INTO v_modo FROM hestia.lead_campos(v_id) WHERE clave = v_clave;
+          IF v_modo IN ('pregunta', 'ia') AND v_clave <> 'permiso' THEN
+            PERFORM hestia.dato_poner(v_id, v_clave, v_valor, 'ia', 'agente');
+          END IF;
+        ELSIF btrim(coalesce(v_valor, '')) <> '' THEN
+          UPDATE hestia.leads SET ficha = ficha || jsonb_build_object(v_clave, left(v_valor, 500)) WHERE id = v_id;
+        END IF;
+      END LOOP;
 
       IF v_marca = 'interesado' THEN
         v_marca := 'calificado';
@@ -257,6 +297,7 @@ export async function migrarLeads(q) {
     RETURNS text LANGUAGE sql IMMUTABLE AS $fn$
       SELECT nullif(right(regexp_replace(coalesce(t, ''), '\\D', '', 'g'), 10), '')
     $fn$`);
+  await q(`CREATE INDEX IF NOT EXISTS contactos_tel_idx ON hestia.contactos (hestia.tel_clave(datos->>'telefono'))`);
   await q('CREATE INDEX IF NOT EXISTS leads_tel_clave_idx ON hestia.leads (hestia.tel_clave(telefono))');
 
   // Tareas de seguimiento ("llamarlo el jueves"). vence es un dia (hora de Argentina).
@@ -294,4 +335,62 @@ export async function migrarLeads(q) {
   )`);
   await q('CREATE INDEX IF NOT EXISTS lead_alertas_lead_idx ON hestia.lead_alertas (lead_id, creada_en DESC)');
   await q("CREATE INDEX IF NOT EXISTS lead_eventos_tipo_idx ON hestia.lead_eventos (lead_id, tipo, ts)");
+
+  // Leads anteriores a la separacion: se les arma su contacto y su empresa con lo que tenian.
+  // Como no se sabe quien cargo cada dato, quedan como 'previo' (nadie los pisa).
+  await q(`DO $$
+    DECLARE
+      l hestia.leads%ROWTYPE;
+      v_contacto integer;
+      v_empresa integer;
+      v_datos jsonb;
+      v_clave text;
+    BEGIN
+      FOR l IN SELECT * FROM hestia.leads WHERE contacto_id IS NULL ORDER BY id LOOP
+        v_contacto := hestia.contacto_para(CASE l.origen WHEN 'whatsapp' THEN coalesce(l.telefono, l.conversation_id)
+                                                         WHEN 'manual' THEN l.telefono END);
+        v_datos := jsonb_strip_nulls(jsonb_build_object('nombre', l.nombre, 'telefono', l.telefono, 'email', l.email,
+                     'cargo', l.cargo, 'zona', l.ciudad, 'direccion', l.direccion));
+        UPDATE hestia.contactos
+           SET datos = v_datos || datos,
+               fuentes = coalesce((SELECT jsonb_object_agg(k, jsonb_build_object('lead', l.id, 'contacto', v_contacto, 'ts', l.actualizado_en, 'por',
+                           CASE WHEN k = 'telefono' AND l.origen = 'whatsapp' THEN 'canal'
+                                WHEN l.origen = 'manual' THEN 'equipo' ELSE 'previo' END))
+                                     FROM jsonb_object_keys(v_datos) k), '{}'::jsonb) || fuentes
+         WHERE id = v_contacto;
+
+        SELECT empresa_id INTO v_empresa FROM hestia.contactos WHERE id = v_contacto;
+        IF v_empresa IS NULL AND (l.empresa IS NOT NULL OR l.segmento IS NOT NULL) THEN
+          SELECT id INTO v_empresa FROM hestia.empresas
+           WHERE hestia.empresa_clave(datos->>'empresa') = hestia.empresa_clave(l.empresa) ORDER BY id LIMIT 1;
+          IF v_empresa IS NULL THEN
+            INSERT INTO hestia.empresas DEFAULT VALUES RETURNING id INTO v_empresa;
+          END IF;
+          UPDATE hestia.empresas
+             SET datos = jsonb_strip_nulls(jsonb_build_object('empresa', l.empresa, 'rubro', l.segmento)) || datos,
+                 fuentes = CASE WHEN l.segmento IS NULL THEN '{}'::jsonb
+                                ELSE jsonb_build_object('rubro', jsonb_build_object('por', 'previo', 'lead', l.id, 'contacto', v_contacto, 'ts', l.actualizado_en)) END || fuentes
+           WHERE id = v_empresa;
+          UPDATE hestia.contactos
+             SET empresa_id = v_empresa,
+                 fuentes = CASE WHEN l.empresa IS NULL THEN '{}'::jsonb
+                                ELSE jsonb_build_object('empresa', jsonb_build_object('por', 'previo', 'lead', l.id, 'contacto', v_contacto, 'ts', l.actualizado_en)) END || fuentes
+           WHERE id = v_contacto;
+        END IF;
+
+        UPDATE hestia.leads
+           SET contacto_id = v_contacto,
+               datos = CASE WHEN l.monto IS NULL THEN datos ELSE datos || jsonb_build_object('monto', trim_scale(l.monto)::text) END,
+               fuentes = CASE WHEN l.monto IS NULL THEN fuentes ELSE fuentes || jsonb_build_object('monto',
+                           jsonb_build_object('por', 'equipo', 'lead', l.id, 'ts', l.actualizado_en)) END
+         WHERE id = l.id;
+        -- Datos que antes iban sueltos en la ficha y ahora tienen su lugar (el plazo, por ejemplo).
+        FOR v_clave IN SELECT c.clave FROM hestia.campos c WHERE c.ambito = 'oportunidad' AND l.ficha ? c.clave LOOP
+          IF hestia.dato_poner(l.id, v_clave, l.ficha->>v_clave, 'ia', 'agente') THEN
+            UPDATE hestia.leads SET ficha = ficha - v_clave WHERE id = l.id;
+          END IF;
+        END LOOP;
+        PERFORM hestia.leads_reflejar(v_contacto);
+      END LOOP;
+    END $$`);
 }

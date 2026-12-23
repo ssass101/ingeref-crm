@@ -9,6 +9,8 @@ export async function register() {
     const { q } = await import('./lib/db.js');
     const { migrarBase } = await import('./lib/schema.js');
     await migrarBase(q);
+    const { migrarCampos } = await import('./lib/campos-schema.js');
+    await migrarCampos(q);
     const { migrarLeads } = await import('./lib/leads-schema.js');
     await migrarLeads(q);
     const { migrarMetaAnuncios } = await import('./lib/meta-anuncios.js');
@@ -52,6 +54,19 @@ export async function register() {
         if (r && (r.calificado || r.sin_respuesta || r.resumen)) console.log('[panel] Alertas de ventas:', JSON.stringify(r));
       } catch (err) {
         console.error('[panel] alertas de ventas:', err.message);
+      }
+    }, 60 * 1000);
+  }
+
+  // Datos de los contactos: la IA lee las charlas con mensajes nuevos y completa la ficha.
+  if (!globalThis.__extractor) {
+    globalThis.__extractor = setInterval(async () => {
+      try {
+        const { leerCharlas } = await import('./lib/extractor.js');
+        const r = await leerCharlas();
+        if (r.leidas || r.errores) console.log('[panel] Lectura de charlas:', JSON.stringify(r));
+      } catch (err) {
+        console.error('[panel] lectura de charlas:', err.message);
       }
     }, 60 * 1000);
   }

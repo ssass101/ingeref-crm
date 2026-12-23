@@ -3,22 +3,21 @@
 import { useActionState } from 'react';
 import { crearUsuario, cambiarPassword, guardarLineasUsuario } from '@/lib/actions';
 import Icono from '../../../Icono';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 
-function CasillasLineas({ marcadas = [] }) {
+function CasillasLineas({ embudos, marcadas = [] }) {
   return (
     <div className="casillas">
-      {LINEAS.map((l) => (
-        <label key={l}>
-          <input type="checkbox" name="lineas" value={l} defaultChecked={marcadas.includes(l)} />
-          <Icono nombre={l} size={14} />{LINEA_LABEL[l]}
+      {embudos.map((e) => (
+        <label key={e.id}>
+          <input type="checkbox" name="lineas" value={e.id} defaultChecked={marcadas.includes(e.id)} />
+          <Icono nombre={e.id} size={14} />{e.nombre}
         </label>
       ))}
     </div>
   );
 }
 
-export function NuevoUsuarioForm() {
+export function NuevoUsuarioForm({ embudos }) {
   const [state, action, pending] = useActionState(crearUsuario, null);
   return (
     <form action={action} className="stack">
@@ -46,7 +45,7 @@ export function NuevoUsuarioForm() {
       </div>
       <div>
         <div className="hint" style={{ marginBottom: 6 }}>Recibe avisos por mail de:</div>
-        <CasillasLineas marcadas={state?.values?.lineas ?? []} />
+        <CasillasLineas embudos={embudos} marcadas={state?.values?.lineas ?? []} />
       </div>
       {state?.error && <div className="msg-error">{state.error}</div>}
       {state?.ok && <div className="msg-ok">{state.ok}</div>}
@@ -57,12 +56,12 @@ export function NuevoUsuarioForm() {
   );
 }
 
-export function LineasForm({ id, lineas }) {
+export function LineasForm({ id, lineas, embudos }) {
   const [state, action, pending] = useActionState(guardarLineasUsuario, null);
   return (
     <form action={action} className="stack" style={{ gap: 4 }}>
       <input type="hidden" name="id" value={id} />
-      <CasillasLineas marcadas={lineas} />
+      <CasillasLineas embudos={embudos} marcadas={lineas} />
       <div className="row">
         <button className="small" disabled={pending}>Guardar</button>
         {state?.ok && <span className="msg-ok">{state.ok}</span>}

@@ -1270,6 +1270,58 @@ button > .icono, .btn > .icono, .who > .icono, .d-tit > .icono { margin-right: 6
 }
 .topbar .tema button > .icono { margin-right: 0; }
 
+/* ---- Datos del contacto (ficha) ---- */
+.dt-grupo { display: grid; gap: 4px; }
+.dt-grupo + .dt-grupo { margin-top: 6px; }
+.dt-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.dt { margin: 0; display: grid; gap: 4px; font-size: 13px; }
+.dt-fila { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.dt-fila dt { color: var(--muted); }
+.dt-fila dd { margin: 0; overflow-wrap: anywhere; }
+button.dt-ia { display: inline-flex; align-items: center; gap: 3px; min-height: 0; margin-left: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; line-height: 16px; border-radius: 999px; color: var(--brand); border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line)); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); vertical-align: 1px; }
+button.dt-ia > .icono { margin-right: 0; }
+.dt-cita { display: grid; gap: 6px; justify-items: start; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--bg); color: var(--muted); }
+.dt-cita q { font-style: italic; quotes: '«' '»'; }
+.dt-mas { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand); }
+
+/* ---- Administración > Embudos y datos ---- */
+.em-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 20px; }
+.em-tabs .chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; }
+.em-tabs .chip:hover { border-color: var(--brand); }
+.em-tabs .chip.activo { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); color: var(--brand); font-weight: 600; }
+.em-tabs .icono { margin: 0; }
+.aviso-em { padding: 10px 12px; border-radius: 8px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
+.em-form { max-width: 860px; }
+.em-plantillas, .em-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.em-grupo { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+.em-perfil { margin-top: 0; }
+.em-nota { margin: 0 0 8px; }
+.em-perfil p { margin: 6px 0 0; }
+.em-plantillas button.puesto { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); color: var(--brand); font-weight: 600; }
+.em-mas { margin-top: 12px; border-top: 1px solid var(--line); }
+.em-mas > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.em-mas > summary .nota-meta { margin-left: 6px; font-weight: 400; }
+.em-mas .em-grupo:first-of-type { margin-top: 0; }
+.em-grupo legend { display: flex; align-items: center; gap: 6px; padding: 0 0 4px; font-weight: 600; }
+.em-campo { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.vt .em-campo label { display: inline; font-size: 14px; font-weight: 600; color: var(--text); }
+.em-campo .badge { margin: 0 0 0 8px; }
+.em-campo p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.vt .em-campo.apagado label { color: var(--muted); font-weight: 500; }
+.em-modo.pregunta { border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.em-modo.apagado { color: var(--muted); }
+.em-fijo { font-size: 13px; color: var(--muted); }
+.em-pie { position: sticky; bottom: 0; margin-top: 8px; padding: 12px 0 4px; border-top: 1px solid var(--line); background: var(--surface); }
+.em-pie p { margin: 0; flex: 1 1 260px; }
+.em-exceso { color: var(--warn); font-size: 13px; font-weight: 600; }
+.em-activo input { width: auto; }
+.em-propios { display: grid; gap: 8px; max-width: 860px; }
+.em-propios summary { cursor: pointer; font-weight: 600; }
+.em-propios summary > .icono { margin-right: 6px; vertical-align: -2px; }
+.em-propios details[open] > summary { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .em-campo { grid-template-columns: 1fr; gap: 6px; }
+}
 /* ---- Piezas comunes: encabezado, etapa, línea de negocio, canal e iniciales ---- */
 .enc { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .enc-icono { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: #16347f; color: #fff; }

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { q } from './db';
 import { createSession, destroySession, requireAdmin, requireUser, crearMfaPendiente, leerMfaPendiente, borrarMfaPendiente, exige2fa, ROLES } from './auth';
-import { LINEAS } from './lineas';
+import { listarEmbudos } from './embudos';
 import QRCode from 'qrcode';
 import { nuevoSecreto, verificarCodigo, uriOtpauth, cifrar, descifrar, generarCodigosRespaldo, hashRespaldo, normalizarRespaldo } from './totp';
 import { isBlocked, registerFailure, clearFailures, ipCliente } from './ratelimit';
@@ -125,7 +125,8 @@ export async function crearUsuario(prev, formData) {
   const nombre = nullable(formData.get('nombre'));
   const password = typeof formData.get('password') === 'string' ? formData.get('password') : '';
   const rol = str(formData.get('rol'));
-  const lineas = formData.getAll('lineas').map(str).filter((l) => LINEAS.includes(l));
+  const ids = (await listarEmbudos({ inactivos: true })).map((e) => e.id);
+  const lineas = formData.getAll('lineas').map(str).filter((l) => ids.includes(l));
   const values = { email, nombre: nombre ?? '', rol, lineas };
 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Email inválido.', values };
@@ -150,7 +151,8 @@ export async function guardarLineasUsuario(prev, formData) {
   await requireAdmin();
   const id = Number(formData.get('id'));
   if (!Number.isInteger(id)) return { error: 'Usuario inválido.' };
-  const lineas = formData.getAll('lineas').map(str).filter((l) => LINEAS.includes(l));
+  const ids = (await listarEmbudos({ inactivos: true })).map((e) => e.id);
+  const lineas = formData.getAll('lineas').map(str).filter((l) => ids.includes(l));
   await q('UPDATE hestia.usuarios SET avisos_lineas = $1 WHERE id = $2', [lineas, id]);
   revalidatePath('/admin/usuarios');
   return { ok: 'Guardado.' };

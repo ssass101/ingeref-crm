@@ -24,7 +24,7 @@ const fmtCorto = (iso) => {
 // Tablero por etapas. En la compu se arrastra; en el celular (o con teclado) se usa el
 // selector "Mover a" de cada tarjeta. El cambio se ve al instante y se confirma con el servidor;
 // si falla, la tarjeta vuelve a su lugar y se muestra el error.
-export default function Tablero({ etapas, tarjetas, filtros, usuarios }) {
+export default function Tablero({ etapas, tarjetas, filtros, usuarios, embudos }) {
   const router = useRouter();
   const [items, setItems] = useState(tarjetas);
   const [arrastrando, setArrastrando] = useState(null);
@@ -59,7 +59,7 @@ export default function Tablero({ etapas, tarjetas, filtros, usuarios }) {
 
   return (
     <>
-      <Filtros base="/ventas" filtros={filtros} usuarios={usuarios}>
+      <Filtros base="/ventas" filtros={filtros} usuarios={usuarios} embudos={embudos}>
         <div className="filtro filtro-busca">
           <div className="filtro-tit"><label htmlFor="buscar-tablero">Buscar</label></div>
           <input

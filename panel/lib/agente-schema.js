@@ -2,18 +2,18 @@
 // funciones de Postgres para que el workflow quede chico: n8n recibe de Meta, llama a
 // estas funciones, llama a Claude y manda la respuesta.
 //
-//   hestia.perfiles                    prompt y ajustes de cada agente (b2b, b2c)
+//   hestia.perfiles                    prompt y ajustes de cada agente (b2b, b2c y los que se creen)
 //   hestia.agente_entrada(...)         registra el mensaje del cliente y dice si responder
 //   hestia.agente_contexto(...)        prompt + ficha del lead + historial, para Claude
 //   hestia.agente_ultimo(...)          ¿este es el ultimo mensaje del cliente? (agrupado)
 //   hestia.agente_salida(...)          registra la respuesta, aplica marcas, agenda recontacto
 //   hestia.recontactos_vencidos()      toma los recontactos para mandar ahora
 
-import { PERFILES_INICIALES, TRIAGE_INSTAGRAM } from './prompts';
+import { PERFILES_INICIALES, PROMPTS_ANTERIORES, TRIAGE_INSTAGRAM } from './prompts';
 
 export async function migrarAgente(q) {
   await q(`CREATE TABLE IF NOT EXISTS hestia.perfiles (
-    perfil text PRIMARY KEY CHECK (perfil IN ('b2b', 'b2c')),
+    perfil text PRIMARY KEY,
     nombre text NOT NULL,
     system_prompt text NOT NULL,
     informacion text NOT NULL DEFAULT '',
@@ -22,11 +22,17 @@ export async function migrarAgente(q) {
     activo boolean NOT NULL DEFAULT true,
     actualizado_en timestamptz NOT NULL DEFAULT now()
   )`);
+  await q('ALTER TABLE hestia.perfiles DROP CONSTRAINT IF EXISTS perfiles_perfil_check');
   for (const p of PERFILES_INICIALES) {
     await q(
       `INSERT INTO hestia.perfiles (perfil, nombre, system_prompt, recontacto_horas)
        VALUES ($1, $2, $3, $4) ON CONFLICT (perfil) DO NOTHING`,
       [p.perfil, p.nombre, p.system_prompt, p.recontacto_horas]
+    );
+    await q(
+      `UPDATE hestia.perfiles SET system_prompt = $2, actualizado_en = now()
+        WHERE perfil = $1 AND md5(system_prompt) = ANY ($3::text[])`,
+      [p.perfil, p.system_prompt, PROMPTS_ANTERIORES]
     );
   }
 
@@ -93,19 +99,22 @@ export async function migrarAgente(q) {
       v_triage boolean;
       v_hist jsonb;
       v_ficha text;
+      v_lineas text;
     BEGIN
       SELECT * INTO v_cuenta FROM hestia.cuentas WHERE account_id = p_account;
-      SELECT * INTO v_lead FROM hestia.leads WHERE account_id = p_account AND conversation_id = p_conv;
+      SELECT * INTO v_lead FROM hestia.leads WHERE account_id = p_account AND conversation_id = p_conv AND vigente;
       SELECT concat_ws(' / ', nullif(headline, ''), nullif(body, '')) INTO v_anuncio
         FROM hestia.conversacion_origen WHERE account_id = p_account AND conversation_id = p_conv;
       -- Instagram es una sola bandeja para empresas y hogares: el agente se elige por la
       -- linea del lead. Mientras no hay linea, atiende el de empresas con la consigna de
       -- clasificar primero (ver TRIAGE_INSTAGRAM en prompts.js).
-      v_triage := v_cuenta.canal = 'instagram' AND coalesce(v_lead.linea, '') = '';
+      v_triage := v_cuenta.canal = 'instagram' AND v_cuenta.perfil = 'b2b' AND v_lead.linea IS NULL;
       SELECT p.* INTO v_perfil FROM hestia.perfiles p
-       WHERE p.perfil = CASE WHEN v_cuenta.canal = 'instagram' AND v_lead.linea = 'hogar' THEN 'b2c'
-                             WHEN v_cuenta.canal = 'instagram' AND v_lead.linea IN ('hvac', 'co2') THEN 'b2b'
-                             ELSE v_cuenta.perfil END;
+       WHERE p.perfil = coalesce(CASE WHEN v_cuenta.canal = 'instagram'
+                                      THEN (SELECT e.perfil FROM hestia.embudos e WHERE e.id = v_lead.linea) END,
+                                 v_cuenta.perfil);
+      SELECT 'LÍNEAS QUE ATENDÉS' || E'\\n' || string_agg('- [[LINEA:' || e.id || ']] ' || e.nombre || '. ' || e.descripcion, E'\\n' ORDER BY e.creado_en, e.id)
+        INTO v_lineas FROM hestia.embudos e WHERE e.perfil = v_perfil.perfil AND e.activo;
       -- Mensajes consecutivos del mismo lado se juntan en uno (la API pide roles alternados).
       WITH ult AS (
         SELECT id, ts, direccion,
@@ -136,15 +145,35 @@ export async function migrarAgente(q) {
         'Llegó desde el anuncio: ' || v_anuncio,
         'Etapa: ' || coalesce(v_lead.etapa, 'nuevo'),
         'Línea: ' || coalesce(v_lead.linea, 'sin definir'),
-        'Nombre: ' || v_lead.nombre, 'Empresa: ' || v_lead.empresa, 'Cargo: ' || v_lead.cargo,
-        'Teléfono: ' || v_lead.telefono, 'Email: ' || v_lead.email, 'Zona: ' || v_lead.ciudad,
-        'Dirección: ' || v_lead.direccion, 'Segmento: ' || v_lead.segmento,
+        -- Lo que se carga solo a mano es interno, y el monto y el rol en la compra también: el
+        -- agente no los ve. De la empresa, solo ve lo que contó este mismo contacto.
+        (SELECT string_agg(x.nombre || ': ' || x.valor
+                || CASE WHEN x.clave = 'nombre' AND x.por = 'canal' THEN ' (es el de su perfil: si no está completo, pedile nombre y apellido)' ELSE '' END, E'\\n' ORDER BY x.orden, x.clave) FROM (
+           SELECT c.orden, c.clave, c.nombre, ct.fuentes->c.clave->>'por' AS por,
+                  CASE c.ambito WHEN 'contacto' THEN ct.datos->>c.clave
+                                WHEN 'oportunidad' THEN v_lead.datos->>c.clave
+                                ELSE CASE WHEN c.clave = 'empresa' OR (em.fuentes->c.clave->>'contacto')::int = ct.id
+                                          THEN em.datos->>c.clave END END AS valor
+             FROM hestia.lead_campos(v_lead.id) a
+             JOIN hestia.campos c ON c.clave = a.clave
+             JOIN hestia.contactos ct ON ct.id = v_lead.contacto_id
+             LEFT JOIN hestia.empresas em ON em.id = ct.empresa_id
+            WHERE a.modo IN ('pregunta', 'ia') AND c.clave NOT IN ('monto', 'rol_compra', 'permiso')) x
+          WHERE x.valor IS NOT NULL),
+        (SELECT 'No quiso dar (no se lo vuelvas a pedir): ' || string_agg(c.nombre, ', ' ORDER BY c.orden, c.clave)
+           FROM hestia.contactos ct JOIN hestia.campos c ON ct.rechazos ? c.clave
+           LEFT JOIN hestia.empresas em ON em.id = ct.empresa_id
+          WHERE ct.id = v_lead.contacto_id
+            AND (c.clave = 'nombre' AND ct.fuentes->'nombre'->>'por' = 'canal'
+                 OR coalesce(ct.datos->>c.clave, em.datos->>c.clave, v_lead.datos->>c.clave) IS NULL)),
         CASE WHEN v_lead.ficha IS NOT NULL AND v_lead.ficha <> '{}'::jsonb THEN 'Datos técnicos: ' || v_lead.ficha::text END);
 
       RETURN jsonb_build_object(
         'perfil', v_perfil.perfil,
         'system', CASE WHEN v_triage THEN $tri$${TRIAGE_INSTAGRAM}$tri$ || E'\\n\\n' ELSE '' END
                   || v_perfil.system_prompt
+                  || coalesce(E'\\n\\n' || v_lineas, '')
+                  || E'\\n\\n' || hestia.campos_prompt(v_lead.linea, v_perfil.perfil)
                   || CASE WHEN btrim(v_perfil.informacion) <> ''
                           THEN E'\\n\\nINFORMACIÓN DEL NEGOCIO (usala para responder; no inventes nada que no esté acá)\\n' || v_perfil.informacion
                           ELSE E'\\n\\nINFORMACIÓN DEL NEGOCIO: todavía no está cargada. Ante preguntas puntuales (precios, zonas, plazos), decí que lo confirma el equipo.' END,
@@ -201,7 +230,7 @@ export async function migrarAgente(q) {
         UPDATE hestia.recontactos r SET enviado_en = now()
          WHERE r.id IN (
            SELECT r2.id FROM hestia.recontactos r2
-             JOIN hestia.leads l ON l.account_id = r2.account_id AND l.conversation_id = r2.conversation_id
+             JOIN hestia.leads l ON l.account_id = r2.account_id AND l.conversation_id = r2.conversation_id AND l.vigente
             WHERE r2.enviado_en IS NULL AND r2.cancelado_en IS NULL AND r2.vence_en <= now()
               AND l.etapa = 'nuevo'
               AND NOT hestia.ventas_pausada(r2.account_id, r2.conversation_id)

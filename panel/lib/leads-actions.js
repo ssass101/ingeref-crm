@@ -3,9 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { pool } from './db';
+import { pool, q } from './db';
 import { requireEquipo } from './auth';
-import { esLinea } from './lineas';
 import { esEtapa, estadoCharla, PAUSA_HORAS } from './leads';
 import { enviarTexto } from './mensajeria';
 
@@ -109,64 +108,106 @@ export async function agregarNota(prev, formData) {
   return { ok: 'Nota guardada.', n: Date.now() };
 }
 
-function datosDelForm(formData) {
-  const monto = Number(str(formData.get('monto')).replace(/\./g, '').replace(',', '.'));
-  const linea = str(formData.get('linea'));
-  return {
-    nombre: corto(formData.get('nombre'), 120),
-    telefono: corto(formData.get('telefono'), 40),
-    email: corto(formData.get('email'), 160),
-    empresa: corto(formData.get('empresa'), 120),
-    cargo: corto(formData.get('cargo'), 120),
-    ciudad: corto(formData.get('ciudad'), 120),
-    direccion: corto(formData.get('direccion'), 200),
-    segmento: corto(formData.get('segmento'), 80),
-    linea: esLinea(linea) ? linea : null,
-    monto: Number.isFinite(monto) && monto > 0 && monto < 1e12 ? monto : null,
-  };
+// Lee los campos del formulario (d_<clave>) que cambiaron respecto de cuando se abrio
+// (o_<clave>). Asi, guardar no pisa un dato que la IA completo mientras alguien editaba otro.
+async function cambiosDelForm(formData) {
+  const campos = await q('SELECT clave, nombre FROM hestia.campos ORDER BY (clave = $1) DESC, orden', ['empresa']);
+  const cambios = [];
+  for (const c of campos) {
+    if (!formData.has(`d_${c.clave}`)) continue;
+    const valor = str(formData.get(`d_${c.clave}`)).slice(0, 500);
+    if (valor === str(formData.get(`o_${c.clave}`))) continue;
+    if (valor && (await q('SELECT hestia.dato_valido($1, $2) AS v', [c.clave, valor]))[0].v === null) {
+      return { error: `Revisá «${c.nombre}»: el valor no es válido.` };
+    }
+    cambios.push({ clave: c.clave, valor });
+  }
+  return { cambios };
 }
-const COLS_DATOS = ['nombre', 'telefono', 'email', 'empresa', 'cargo', 'ciudad', 'direccion', 'segmento', 'linea', 'monto'];
+
+const lineaDelForm = async (formData) =>
+  (await q('SELECT id FROM hestia.embudos WHERE id = $1', [str(formData.get('linea'))]))[0]?.id ?? null;
+
+async function ponerDatos(cx, leadId, cambios, user) {
+  for (const { clave, valor } of cambios) {
+    await cx.query("SELECT hestia.dato_poner($1, $2, $3, 'equipo', $4)", [leadId, clave, valor, autorDe(user)]);
+  }
+}
+
+function refrescarLead(id) {
+  revalidatePath('/ventas');
+  revalidatePath(`/ventas/${id}`);
+  revalidatePath('/ventas/bandeja');
+}
 
 export async function guardarDatosLead(prev, formData) {
-  await requireEquipo();
+  const user = await requireEquipo();
   const id = Number(formData.get('lead_id'));
   if (!Number.isInteger(id) || id <= 0) return { error: 'Lead no válido.' };
-  const d = datosDelForm(formData);
   try {
-    const r = await pool.query(
-      `UPDATE hestia.leads
-          SET ${COLS_DATOS.map((c, i) => `${c} = $${i + 2}`).join(', ')}, actualizado_en = now()
-        WHERE id = $1`,
-      [id, ...COLS_DATOS.map((c) => d[c])]
-    );
-    if (!r.rowCount) return { error: 'Ese lead ya no existe.' };
+    const { error, cambios } = await cambiosDelForm(formData);
+    if (error) return { error };
+    const linea = await lineaDelForm(formData);
+    const ok = await enTransaccion(async (cx) => {
+      const r = await cx.query('SELECT linea FROM hestia.leads WHERE id = $1 FOR UPDATE', [id]);
+      if (!r.rows[0]) return false;
+      if (linea !== r.rows[0].linea && linea !== (str(formData.get('o_linea')) || null)) {
+        await cx.query('UPDATE hestia.leads SET linea = $2 WHERE id = $1', [id, linea]);
+        await cx.query(
+          `INSERT INTO hestia.lead_eventos (lead_id, tipo, de, a, autor, usuario_id) VALUES ($1, 'linea', $2, $3, $4, $5)`,
+          [id, r.rows[0].linea, linea, autorDe(user), user.id]
+        );
+      }
+      await ponerDatos(cx, id, cambios, user);
+      await cx.query('UPDATE hestia.leads SET actualizado_en = now() WHERE id = $1', [id]);
+      return true;
+    });
+    if (!ok) return { error: 'Ese lead ya no existe.' };
   } catch (err) {
     console.error('[panel] datos de lead:', err.message);
     return { error: 'No se pudieron guardar los datos.' };
   }
-  revalidatePath('/ventas');
-  revalidatePath(`/ventas/${id}`);
-  revalidatePath('/ventas/bandeja');
+  refrescarLead(id);
   return { ok: 'Datos guardados.' };
+}
+
+// "Está bien": un dato que cargo la IA pasa a ser del equipo y ya no cambia solo.
+export async function confirmarDato(leadId, clave, valor) {
+  const user = await requireEquipo();
+  const id = Number(leadId);
+  if (!Number.isInteger(id) || id <= 0 || !str(valor)) return { error: 'Datos no válidos.' };
+  try {
+    await q("SELECT hestia.dato_poner($1, $2, $3, 'equipo', $4)", [id, str(clave), str(valor), autorDe(user)]);
+  } catch (err) {
+    console.error('[panel] confirmar dato:', err.message);
+    return { error: 'No se pudo confirmar.' };
+  }
+  refrescarLead(id);
+  return { ok: true };
 }
 
 // Alta a mano, para un lead que llega por otro lado (mail, llamada, recomendación).
 export async function crearLeadManual(prev, formData) {
   const user = await requireEquipo();
-  const d = datosDelForm(formData);
-  if (!d.nombre && !d.telefono && !d.empresa) return { error: 'Cargá al menos nombre, teléfono o empresa.' };
   const etapa = esEtapa(str(formData.get('etapa'))) ? str(formData.get('etapa')) : 'nuevo';
   let id;
   try {
+    const { error, cambios } = await cambiosDelForm(formData);
+    if (error) return { error };
+    if (!cambios.some((c) => ['nombre', 'telefono', 'empresa'].includes(c.clave))) {
+      return { error: 'Cargá al menos nombre, teléfono o empresa.' };
+    }
+    const linea = await lineaDelForm(formData);
+    const tel = cambios.find((c) => c.clave === 'telefono')?.valor || null;
     id = await enTransaccion(async (cx) => {
       const r = await cx.query(
-        `INSERT INTO hestia.leads
-           (account_id, conversation_id, ${COLS_DATOS.join(', ')}, etapa, origen, asignado_a)
-         VALUES ('manual', $1, ${COLS_DATOS.map((c, i) => `$${i + 2}`).join(', ')}, $${COLS_DATOS.length + 2}, 'manual', $${COLS_DATOS.length + 3})
-         RETURNING id`,
-        ['manual-' + randomUUID(), ...COLS_DATOS.map((c) => d[c]), etapa, user.id]
+        `INSERT INTO hestia.leads (account_id, conversation_id, contacto_id, linea, etapa, origen, asignado_a)
+         VALUES ('manual', $1, hestia.contacto_para($2), $3, $4, 'manual', $5) RETURNING id, contacto_id`,
+        ['manual-' + randomUUID(), tel, linea, etapa, user.id]
       );
       const nuevo = r.rows[0].id;
+      await cx.query('SELECT hestia.leads_reflejar($1)', [r.rows[0].contacto_id]);
+      await ponerDatos(cx, nuevo, cambios, user);
       await cx.query(
         `INSERT INTO hestia.lead_eventos (lead_id, tipo, a, detalle, autor, usuario_id)
          VALUES ($1, 'alta', $2, 'Cargado a mano', $3, $4)`,
@@ -180,6 +221,49 @@ export async function crearLeadManual(prev, formData) {
   }
   revalidatePath('/ventas');
   redirect(`/ventas/${id}`);
+}
+
+// Otra oportunidad para el mismo contacto, en el mismo embudo o en otro. En una charla pasa a
+// ser la vigente: los mensajes que lleguen desde ahora cuentan para esta, y la anterior queda
+// como estaba, en su etapa.
+export async function crearOportunidad(prev, formData) {
+  const user = await requireEquipo();
+  const id = Number(formData.get('lead_id'));
+  const necesidad = corto(formData.get('necesidad'), 500);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'Lead no válido.' };
+  if (!necesidad) return { error: 'Escribí qué necesita esta vez.' };
+  let nuevo;
+  try {
+    const linea = await lineaDelForm(formData);
+    if (!linea) return { error: 'Elegí la línea de negocio.' };
+    nuevo = await enTransaccion(async (cx) => {
+      const { rows: [l] } = await cx.query('SELECT account_id, conversation_id, contacto_id, origen, leido_hasta FROM hestia.leads WHERE id = $1 FOR UPDATE', [id]);
+      if (!l) return null;
+      const conv = l.origen === 'manual' ? 'manual-' + randomUUID() : l.conversation_id;
+      await cx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${l.account_id}/${conv}`]);
+      await cx.query('UPDATE hestia.leads SET vigente = false WHERE account_id = $1 AND conversation_id = $2 AND vigente', [l.account_id, conv]);
+      const r = await cx.query(
+        `INSERT INTO hestia.leads (account_id, conversation_id, contacto_id, linea, origen, asignado_a, leido_hasta, desde_mensaje)
+         VALUES ($1, $2, $3, $4, $5, $6, $7,
+                 coalesce((SELECT max(id) FROM hestia.mensajes WHERE account_id = $1 AND conversation_id = $2), 0)) RETURNING id`,
+        [l.account_id, conv, l.contacto_id, linea, l.origen, user.id, l.leido_hasta]
+      );
+      await cx.query('SELECT hestia.leads_reflejar($1)', [l.contacto_id]);
+      await ponerDatos(cx, r.rows[0].id, [{ clave: 'necesidad', valor: necesidad }], user);
+      await cx.query(
+        `INSERT INTO hestia.lead_eventos (lead_id, tipo, a, detalle, autor, usuario_id)
+         VALUES ($1, 'alta', 'nuevo', 'Otra oportunidad del mismo contacto', $2, $3)`,
+        [r.rows[0].id, autorDe(user), user.id]
+      );
+      return r.rows[0].id;
+    });
+    if (!nuevo) return { error: 'Ese lead ya no existe.' };
+  } catch (err) {
+    console.error('[panel] nueva oportunidad:', err.message);
+    return { error: 'No se pudo crear la oportunidad.' };
+  }
+  refrescarLead(id);
+  redirect(`/ventas/bandeja?lead=${nuevo}`);
 }
 
 // Asigna el lead a un usuario (0 o vacio = sin asignar) y deja constancia.

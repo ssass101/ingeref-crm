@@ -1,5 +1,5 @@
 import { getUser, falta2fa } from '@/lib/auth';
-import { LINEA_LABEL } from '@/lib/lineas';
+import { nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
 import { ETAPA_LABEL, listarContactos } from '@/lib/leads';
 
 export const dynamic = 'force-dynamic';
@@ -18,20 +18,24 @@ export async function GET(req) {
     return new Response('Sin acceso', { status: 401 });
   }
   const sp = new URL(req.url).searchParams;
-  const filas = await listarContactos({ q: sp.get('q') || '', etapa: sp.get('etapa') || '', origen: sp.get('origen') || '', campana: sp.get('campana') || '', linea: sp.get('linea') || '' });
-  const cab = ['Nombre', 'Teléfono', 'Empresa', 'Zona', 'Línea de negocio', 'Etapa', 'Origen', 'Campaña', 'Conjunto', 'Anuncio', 'Id anuncio', 'Alta', 'Último contacto', 'Charlas', 'Tareas pendientes'];
+  const filtros = Object.fromEntries(['q', 'etapa', 'origen', 'campana', 'linea', 'dato'].map((k) => [k, sp.get(k) || '']));
+  const [filas, nombres, campos] = await Promise.all([listarContactos(filtros), nombresDeEmbudos(), camposEnUso()]);
+  // Una columna por dato prendido en algún embudo, incluidos los campos propios.
+  const cab = [...campos.map((c) => c.nombre), 'Línea de negocio', 'Etapa', 'Origen', 'Campaña', 'Conjunto', 'Anuncio', 'Id anuncio', 'Alta', 'Último contacto', 'Oportunidades', 'Tareas pendientes'].map(celda);
+  const valor = (c, campo) => (campo.clave === 'nombre' ? c.nombre : campo.clave === 'empresa' ? c.empresa
+    : campo.tipo === 'numero' ? (c.datos[campo.clave] || '').replace('.', ',') : c.datos[campo.clave]);
   const lineas = filas.map((c) => [
-    c.nombre, c.telefono, c.empresa, c.ciudad, LINEA_LABEL[c.linea] || '', ETAPA_LABEL[c.etapa] || c.etapa,
+    ...campos.map((campo) => valor(c, campo)), nombres[c.linea] || '', ETAPA_LABEL[c.etapa] || c.etapa,
     c.origen === 'manual' ? 'A mano' : c.origen_tipo === 'ad' ? 'Anuncio' : c.origen_tipo ? 'Orgánico' : '',
     c.campana, c.conjunto, c.anuncio, c.ad_id,
-    fecha(c.creado_en), fecha(c.ultimo_contacto), c.charlas, c.tareas,
+    fecha(c.creado_en), fecha(c.ultimo_contacto), c.oportunidades, c.tareas,
   ].map(celda).join(';'));
   const csv = '﻿' + [cab.join(';'), ...lineas].join('\r\n');
   const dia = new Date().toISOString().slice(0, 10);
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="contactos-hestia-${dia}.csv"`,
+      'Content-Disposition': `attachment; filename="contactos-ingeref-${dia}.csv"`,
       'Cache-Control': 'no-store',
     },
   });

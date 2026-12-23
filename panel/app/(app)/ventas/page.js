@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { listarEmbudos, nombresDeEmbudos } from '@/lib/embudos';
 import Icono from '../../Icono';
 import Encabezado from '../Encabezado';
 import Tablero from './Tablero';
@@ -15,7 +15,8 @@ export default async function Ventas({ searchParams }) {
   const sp = await searchParams;
   const todos = sp.todos === '1';
   const filtros = {};
-  if (LINEAS.includes(sp?.linea)) filtros.linea = sp.linea;
+  const [embudos, nombres] = await Promise.all([listarEmbudos(), nombresDeEmbudos()]);
+  if (nombres[sp?.linea]) filtros.linea = sp.linea;
   if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
   const [leads, viejos, usuarios] = await Promise.all([
     listarLeads({ verNuevosViejos: todos, ...filtros, userId: user.id }),
@@ -28,7 +29,7 @@ export default async function Ventas({ searchParams }) {
   const tarjetas = leads.map((l) => ({
     id: l.id,
     nombre: l.nombre || l.telefono || 'Sin nombre',
-    empresa: [l.empresa, l.linea ? LINEA_LABEL[l.linea] : '', l.asignado_nombre || 'sin asignar'].filter(Boolean).join(' · '),
+    empresa: [l.empresa, l.linea ? nombres[l.linea] : '', l.asignado_nombre || 'sin asignar'].filter(Boolean).join(' · '),
     telefono: l.telefono || '',
     etapa: l.etapa,
     motivo: l.motivo_perdida || '',
@@ -51,9 +52,9 @@ export default async function Ventas({ searchParams }) {
         titulo="Embudo"
         acciones={<Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>}
       >
-        Contactos de las tres líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
+        Contactos de todas las líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
       </Encabezado>
-      <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} />
+      <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} embudos={embudos} />
 
       <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
         En rojo: sin movimiento hace más de {QUIETO_HORAS / 24} días.{' '}

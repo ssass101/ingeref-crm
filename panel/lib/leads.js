@@ -1,5 +1,4 @@
 import { q } from './db';
-import { esLinea } from './lineas';
 
 // Etapas del embudo, en orden. `key` es lo que se guarda en la base.
 export const ETAPAS = [
@@ -61,7 +60,7 @@ export async function listarLeads({ verNuevosViejos = false, linea = '', asignad
              OR greatest(l.actualizado_en, coalesce(um.ts, l.creado_en)) > now() - ($2 || ' days')::interval)
         AND ${SQL_FILTROS(3, 4)}
       ORDER BY actividad DESC`,
-    [Boolean(verNuevosViejos), String(NUEVOS_VISIBLES_DIAS), esLinea(linea) ? linea : '', filtroAsignado(asignado, userId)]
+    [Boolean(verNuevosViejos), String(NUEVOS_VISIBLES_DIAS), String(linea || ''), filtroAsignado(asignado, userId)]
   );
 }
 
@@ -148,11 +147,11 @@ export async function listarBandeja({ linea = '', asignado = '', userId = null }
                ORDER BY m.ts DESC, m.id DESC
                LIMIT 1) um ON true
        LEFT JOIN hestia.usuarios ua ON ua.id = l.asignado_a
-      WHERE l.origen <> 'manual'
+      WHERE l.origen <> 'manual' AND l.vigente
         AND ${SQL_FILTROS(1, 2)}
       ORDER BY um.ts DESC
       LIMIT 300`,
-    [esLinea(linea) ? linea : '', filtroAsignado(asignado, userId)]
+    [String(linea || ''), filtroAsignado(asignado, userId)]
   );
 }
 
@@ -193,28 +192,34 @@ export async function estadoCharla(lead) {
 }
 
 // ---- Contactos ----
-// Una fila por persona: los leads con el mismo telefono (ultimos 10 digitos) se juntan y
-// se muestra el mas reciente. Sin telefono, cada lead es su propio contacto.
+// Una fila por persona: las oportunidades del mismo contacto, o de contactos con el mismo
+// telefono (ultimos 10 digitos), se juntan y se muestra la mas reciente.
 const HOY_AR = "(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date";
 
-export async function listarContactos({ q: texto = '', etapa = '', origen = '', campana = '', linea = '' } = {}) {
+export async function listarContactos({ q: texto = '', etapa = '', origen = '', campana = '', linea = '', dato = '' } = {}) {
+  // dato: "clave:opcion" de un campo de tipo lista.
+  const [campo, ...resto] = String(dato || '').split(':');
   const busca = String(texto || '').trim().slice(0, 80);
   return q(
     `WITH base AS (
-       SELECT l.*, coalesce(hestia.tel_clave(l.telefono), 'lead-' || l.id) AS clave,
+       SELECT l.*, coalesce(hestia.tel_clave(l.telefono), 'contacto-' || l.contacto_id) AS clave,
+              coalesce(em.datos, '{}') || ct.datos || l.datos AS todo,
               co.source_type AS origen_tipo,
               ma.campana, ma.conjunto, ma.anuncio, co.source_id AS ad_id,
               (SELECT max(m.ts) FROM hestia.mensajes m
                 WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id) AS ultimo_ts
          FROM hestia.leads l
+         JOIN hestia.contactos ct ON ct.id = l.contacto_id
+         LEFT JOIN hestia.empresas em ON em.id = ct.empresa_id
          LEFT JOIN hestia.conversacion_origen co
                 ON co.account_id = l.account_id AND co.conversation_id = l.conversation_id
          LEFT JOIN hestia.meta_anuncios ma ON ma.ad_id = co.source_id
      ), agrupado AS (
        SELECT DISTINCT ON (clave) clave, id, nombre, telefono, empresa, ciudad, etapa, origen, linea,
-              origen_tipo, campana, conjunto, anuncio, ad_id, creado_en,
+              origen_tipo, campana, conjunto, anuncio, ad_id, creado_en, todo,
+              bool_or($6 <> '' AND todo->>$6 = $7) OVER (PARTITION BY clave) AS con_valor,
               greatest(actualizado_en, coalesce(ultimo_ts, creado_en)) AS ultimo_contacto,
-              count(*) OVER (PARTITION BY clave) AS charlas,
+              count(*) OVER (PARTITION BY clave) AS oportunidades,
               -- datos de cualquier charla de la misma persona, por si el mas nuevo no los tiene
               max(nombre) OVER (PARTITION BY clave) AS nombre_alt,
               max(empresa) OVER (PARTITION BY clave) AS empresa_alt
@@ -224,16 +229,17 @@ export async function listarContactos({ q: texto = '', etapa = '', origen = '', 
      SELECT a.id, coalesce(a.nombre, a.nombre_alt) AS nombre, a.telefono,
             coalesce(a.empresa, a.empresa_alt) AS empresa, a.ciudad, a.etapa, a.origen, a.linea,
             a.origen_tipo, a.campana, a.conjunto, a.anuncio, a.ad_id,
-            a.creado_en, a.ultimo_contacto, a.charlas::int,
+            a.creado_en, a.ultimo_contacto, a.oportunidades::int, a.todo AS datos,
             (SELECT count(*)::int FROM hestia.lead_tareas t
               JOIN hestia.leads l2 ON l2.id = t.lead_id
              WHERE t.hecha_en IS NULL
-               AND coalesce(hestia.tel_clave(l2.telefono), 'lead-' || l2.id) = a.clave) AS tareas
+               AND coalesce(hestia.tel_clave(l2.telefono), 'contacto-' || l2.contacto_id) = a.clave) AS tareas
        FROM agrupado a
       WHERE ($1 = '' OR concat_ws(' ', a.nombre, a.nombre_alt, a.telefono, a.empresa, a.empresa_alt, a.ciudad) ILIKE '%' || $1 || '%'
                      OR regexp_replace(coalesce(a.telefono, ''), '\\D', '', 'g') LIKE '%' || nullif(regexp_replace($1, '\\D', '', 'g'), '') || '%')
         AND ($2 = '' OR a.etapa = $2)
         AND ($5 = '' OR a.linea = $5)
+        AND ($6 = '' OR a.con_valor)
         AND ($3 = '' OR ($3 = 'anuncio' AND a.origen_tipo = 'ad')
                      OR ($3 = 'organico' AND a.origen_tipo IS NOT NULL AND a.origen_tipo <> 'ad')
                      OR ($3 = 'manual' AND a.origen = 'manual'))
@@ -241,7 +247,7 @@ export async function listarContactos({ q: texto = '', etapa = '', origen = '', 
       ORDER BY a.ultimo_contacto DESC
       LIMIT 2000`,
     [busca, esEtapa(etapa) ? etapa : '', ['anuncio', 'organico', 'manual'].includes(origen) ? origen : '',
-     String(campana || '').slice(0, 200), esLinea(linea) ? linea : '']
+     String(campana || '').slice(0, 200), String(linea || ''), campo, resto.join(':')]
   );
 }
 
@@ -294,14 +300,25 @@ export async function resumenPorCampana({ dias = 90 } = {}) {
   );
 }
 
-// Otras charlas de la misma persona (mismo telefono).
-export async function otrasCharlas(lead) {
+// Otras oportunidades de la misma persona (mismo contacto o mismo telefono), de cualquier embudo.
+export async function otrasOportunidades(lead) {
   return q(
-    `SELECT id, etapa, creado_en FROM hestia.leads
-      WHERE id <> $1 AND hestia.tel_clave(telefono) IS NOT NULL
-        AND hestia.tel_clave(telefono) = hestia.tel_clave($2)
+    `SELECT id, etapa, linea, datos->>'necesidad' AS necesidad, creado_en FROM hestia.leads
+      WHERE id <> $1 AND (contacto_id = $3 OR hestia.tel_clave(telefono) = hestia.tel_clave($2))
       ORDER BY creado_en DESC`,
-    [lead.id, lead.telefono]
+    [lead.id, lead.telefono, lead.contacto_id]
+  );
+}
+
+// Los demas contactos de la misma empresa, con su oportunidad mas reciente.
+export async function colegasDe(lead) {
+  return q(
+    `SELECT DISTINCT ON (c.id) l.id, coalesce(l.nombre, l.telefono, 'Sin nombre') AS nombre, l.cargo
+       FROM hestia.contactos yo
+       JOIN hestia.contactos c ON c.empresa_id = yo.empresa_id AND c.id <> yo.id
+       JOIN hestia.leads l ON l.contacto_id = c.id
+      WHERE yo.id = $1 ORDER BY c.id, l.id DESC LIMIT 20`,
+    [lead.contacto_id]
   );
 }
 

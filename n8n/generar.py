@@ -175,7 +175,7 @@ const n = $('Normalizar').item.json;
 const crudo = (($json.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n')).trim();
 let linea = '', marca = '';
 const datos = {};
-const l = crudo.match(/\[\[LINEA:\s*(hvac|co2|hogar)\s*\]\]/i);
+const l = crudo.match(/\[\[LINEA:\s*([a-z0-9_]+)\s*\]\]/i);
 if (l) linea = l[1].toLowerCase();
 for (const d of crudo.matchAll(/\[\[DATOS:\s*(\{[\s\S]*?\})\s*\]\]/g)) {
   try { Object.assign(datos, JSON.parse(d[1])); } catch (e) { /* JSON roto: se ignora */ }

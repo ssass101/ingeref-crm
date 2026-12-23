@@ -2,14 +2,13 @@
 
 import { useOptimistic, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
 import { AYUDA } from '@/lib/ayudas';
 import Ayuda from '../Ayuda';
 
 // Desplegables para filtrar por linea y responsable. Se aplican al elegir y quedan en la
 // direccion de la pagina. Los comparten la bandeja y el embudo; `children` va adelante
 // (el buscador del embudo).
-export default function Filtros({ base, filtros = {}, usuarios = [], children }) {
+export default function Filtros({ base, filtros = {}, usuarios = [], embudos = [], children }) {
   const router = useRouter();
   const [, start] = useTransition();
   const [actuales, anticipar] = useOptimistic(filtros);
@@ -31,7 +30,7 @@ export default function Filtros({ base, filtros = {}, usuarios = [], children })
         <div className="filtro-tit"><label htmlFor="filtro-linea">Línea de negocio</label><Ayuda tema="el filtro por línea de negocio" texto={AYUDA.filtroLinea} /></div>
         <select id="filtro-linea" className={actuales.linea ? 'puesto' : undefined} value={actuales.linea || ''} onChange={elegir('linea')}>
           <option value="">Todas</option>
-          {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}
+          {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
       </div>
       <div className="filtro">

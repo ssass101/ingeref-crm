@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, ETAPA_LABEL, listarContactos, campanasConLeads, resumenPorCampana } from '@/lib/leads';
 import { fmtFecha } from '@/lib/format';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { listarEmbudos, nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
 import Icono from '../../../Icono';
@@ -25,12 +25,16 @@ function Origen({ c }) {
 const Vacio = () => <span className="apagado">—</span>;
 const Th = ({ icono, children }) => <th><span className="th-icono"><Icono nombre={icono} size={13} />{children}</span></th>;
 
-// Lista de contactos: una fila por persona (las charlas del mismo teléfono se juntan).
+// Lista de contactos: una fila por persona (las oportunidades del mismo contacto o teléfono se juntan).
 export default async function Contactos({ searchParams }) {
   await requireEquipo();
   const sp = await searchParams;
-  const filtros = { q: sp.q || '', etapa: sp.etapa || '', origen: sp.origen || '', campana: sp.campana || '', linea: sp.linea || '' };
-  const [contactos, campanas, resumen] = await Promise.all([listarContactos(filtros), campanasConLeads(), resumenPorCampana()]);
+  const filtros = { q: sp.q || '', etapa: sp.etapa || '', origen: sp.origen || '', campana: sp.campana || '', linea: sp.linea || '', dato: sp.dato || '' };
+  const [contactos, campanas, resumen, embudos, nombres, campos] = await Promise.all([
+    listarContactos(filtros), campanasConLeads(), resumenPorCampana(), listarEmbudos(), nombresDeEmbudos(), camposEnUso(),
+  ]);
+  const listas = campos.filter((c) => c.tipo === 'lista');
+  const usa = (clave) => campos.some((c) => c.clave === clave);
   const est = contactos.length ? await estadosRespuesta(contactos.map((c) => c.id)) : {};
   const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v)).toString();
 
@@ -42,7 +46,7 @@ export default async function Contactos({ searchParams }) {
           <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
         </>
       )}>
-        Todas las personas que escribieron o cargaste a mano. Si alguien escribió más de una vez, aparece una sola vez.
+        Todas las personas que escribieron o cargaste a mano. Cada una aparece una sola vez, aunque tenga más de una oportunidad.
       </Encabezado>
 
       <form className="filtros-barra" method="get">
@@ -58,9 +62,21 @@ export default async function Contactos({ searchParams }) {
         <label className="filtro"><span className="filtro-tit">Línea de negocio</span>
         <select name="linea" className={filtros.linea ? 'puesto' : undefined} defaultValue={filtros.linea}>
           <option value="">Todas</option>
-          {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}
+          {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
         </label>
+        {listas.length > 0 && (
+          <label className="filtro"><span className="filtro-tit">Dato</span>
+          <select name="dato" className={filtros.dato ? 'puesto' : undefined} defaultValue={filtros.dato}>
+            <option value="">Todos</option>
+            {listas.map((c) => (
+              <optgroup key={c.clave} label={c.nombre}>
+                {c.opciones.map((o) => <option key={o} value={`${c.clave}:${o}`}>{o}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          </label>
+        )}
         <label className="filtro"><span className="filtro-tit">Origen</span>
         <select name="origen" className={filtros.origen ? 'puesto' : undefined} defaultValue={filtros.origen}>
           {ORIGENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -83,8 +99,8 @@ export default async function Contactos({ searchParams }) {
           <thead>
             <tr>
               <Th icono="contactos">Contacto</Th>
-              <Th icono="edificio">Empresa</Th>
-              <Th icono="zona">Zona</Th>
+              {usa('empresa') && <Th icono="edificio">Empresa</Th>}
+              {usa('zona') && <Th icono="zona">Zona</Th>}
               <Th icono="etiqueta">Línea de negocio</Th>
               <Th icono="embudo">Etapa<Ayuda tema="la columna Etapa" texto={AYUDA.columnaEtapa} /></Th>
               <Th icono="anuncio">Origen<Ayuda tema="la columna Origen" texto={AYUDA.origen} /></Th>
@@ -106,14 +122,14 @@ export default async function Contactos({ searchParams }) {
                     <Avatar nombre={c.nombre} etapa={c.etapa} canal={c.origen} />
                     <div>
                       <Link href={`/ventas/bandeja?lead=${c.id}`}>{c.nombre || 'Sin nombre'}</Link>
-                      {c.charlas > 1 && <span className="nota-meta"> · {c.charlas} charlas</span>}
+                      {c.oportunidades > 1 && <span className="nota-meta"> · {c.oportunidades} oportunidades</span>}
                       <div className="nota-meta">{c.telefono || 'Sin teléfono'}</div>
                     </div>
                   </div>
                 </td>
-                <td>{c.empresa || <Vacio />}</td>
-                <td>{c.ciudad || <Vacio />}</td>
-                <td><Linea linea={c.linea} label={LINEA_LABEL[c.linea]} /></td>
+                {usa('empresa') && <td>{c.empresa || <Vacio />}</td>}
+                {usa('zona') && <td>{c.ciudad || <Vacio />}</td>}
+                <td><Linea linea={c.linea} label={nombres[c.linea]} /></td>
                 <td><Etapa etapa={c.etapa} label={ETAPA_LABEL[c.etapa]} /></td>
                 <td title={[c.conjunto && `Conjunto: ${c.conjunto}`, c.anuncio && `Anuncio: ${c.anuncio}`].filter(Boolean).join('\n') || undefined}><Origen c={c} /></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtFecha(c.ultimo_contacto)}</td>
@@ -158,7 +174,7 @@ export default async function Contactos({ searchParams }) {
             </table>
           </div>
           <p className="sub" style={{ fontSize: 12, marginTop: 8 }}>
-            Cuenta un lead como Calificado, Visita, etc. si llegó a esa etapa aunque después haya avanzado o se haya perdido. Cada charla es un lead.
+            Cuenta un lead como Calificado, Visita, etc. si llegó a esa etapa aunque después haya avanzado o se haya perdido. Cada oportunidad es un lead.
           </p>
         </>
       )}

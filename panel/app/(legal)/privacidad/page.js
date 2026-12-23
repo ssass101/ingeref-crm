@@ -45,7 +45,7 @@ export default function PrivacidadPage() {
         <thead><tr><th>Proveedor</th><th>Para qué</th></tr></thead>
         <tbody>
           <tr><td>Meta (WhatsApp, Instagram)</td><td>Recibir y enviar los mensajes; medir anuncios</td></tr>
-          <tr><td>Anthropic</td><td>Modelo de IA que redacta las respuestas automáticas</td></tr>
+          <tr><td>Anthropic</td><td>Modelo de IA que redacta las respuestas automáticas y ordena en tu ficha los datos que contás en la charla</td></tr>
           <tr><td>Groq</td><td>Transcribir audios</td></tr>
           <tr><td>Railway</td><td>Servidores donde se guardan las conversaciones</td></tr>
           <tr><td>Resend</td><td>Avisos por mail al equipo de Ingeref</td></tr>

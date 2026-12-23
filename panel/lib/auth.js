@@ -129,7 +129,7 @@ export async function borrarMfaPendiente() {
   (await cookies()).delete(MFA_COOKIE);
 }
 
-// Pausa global (la activa solo la agencia): frena a los dos agentes.
+// Pausa global (la activa solo la agencia): frena a todos los agentes.
 export const getPausaGlobal = cache(async () => {
   try {
     const rows = await q(
