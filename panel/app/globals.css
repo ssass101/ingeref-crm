@@ -979,7 +979,7 @@ h2.bloque span { font-size: 12px; font-weight: 400; color: var(--muted); }
 }
 
 /* ---- Bandeja de ventas: charlas | conversacion | lead ---- */
-.bandeja { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 12px; align-items: stretch; height: calc(100vh - 200px); min-height: 480px; }
+.bandeja { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 12px; align-items: stretch; height: calc(100vh - 226px); min-height: 480px; }
 .bandeja > * { min-height: 0; }
 .bandeja-lista { padding: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .bj-item { display: grid; gap: 2px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--text); }
@@ -1014,10 +1014,6 @@ h2.bloque span { font-size: 12px; font-weight: 400; color: var(--muted); }
 
 /* ---- Contactos y tareas ---- */
 .nav-badge { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
-.filtros-contactos { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
-.filtros-contactos input[type=search] { flex: 1; min-width: 220px; }
-.filtros-contactos select { width: auto; }
-.kb-busca { max-width: 420px; margin: 4px 0 12px; }
 .bj-busca { padding: 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
 .bj-busca input { width: 100%; }
 .tarea-fecha { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -1242,13 +1238,16 @@ button > .icono, .btn > .icono, .who > .icono, .d-tit > .icono { margin-right: 6
 .login-marca { margin: -16px -16px 20px; padding: 24px; background: #16347f; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
 .login-marca img { display: block; width: 190px; height: auto; margin: 0 auto; }
 
-/* ---- Filtros de bandeja y embudo: una barra, aparte del botón principal ---- */
-.filtros-barra { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 12px; }
-.filtro-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.filtro-tit { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-right: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid transparent; border-radius: 4px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
-.chip:hover { color: var(--text); background: var(--surface); border-color: var(--line); text-decoration: none; }
-.chip.activo { color: var(--brand); font-weight: 600; background: color-mix(in srgb, var(--brand) 10%, var(--surface)); border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); }
+/* ---- Filtros de bandeja, embudo y contactos: desplegables con título ---- */
+.vt .filtros-barra { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 10px 0 14px; }
+.vt .filtro { display: grid; gap: 4px; flex: 0 1 200px; min-width: 150px; }
+.vt .filtro-busca { flex: 1 1 260px; max-width: 420px; }
+.vt .filtro-tit, .vt .filtro-tit label { display: flex; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.vt .filtros-barra select, .vt .filtros-barra input, .vt .filtros-barra button:not(.ayuda-q) { height: 34px; }
+.vt .filtros-barra select.puesto { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); font-weight: 600; }
+.vt .filtros-barra .filtro-limpiar { display: inline-flex; align-items: center; height: 34px; padding: 0 6px; border: 0; background: none; color: var(--brand); font-size: 13px; font-weight: 500; }
+.vt .filtros-barra .filtro-limpiar:hover { text-decoration: underline; }
+@media (max-width: 860px) { .vt .filtro { flex: 1 1 140px; min-width: 0; } .vt .filtro-busca { flex-basis: 100%; max-width: none; } }
 
 /* ---- Etapas del embudo: ícono con color, y la explicación cuando la columna está vacía ---- */
 .kb-nuevo { --etapa: #2f6bff; } .kb-calificado { --etapa: #0e8fa8; } .kb-visita { --etapa: #7c5cd6; }

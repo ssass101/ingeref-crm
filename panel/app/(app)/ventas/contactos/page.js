@@ -46,37 +46,49 @@ export default async function Contactos({ searchParams }) {
         </div>
       </div>
 
-      <form className="filtros-contactos" method="get">
-        <input type="search" name="q" defaultValue={filtros.q} placeholder="Buscar por nombre, teléfono, empresa o zona" aria-label="Buscar" />
-        <select name="etapa" defaultValue={filtros.etapa} aria-label="Etapa">
+      <form className="filtros-barra" method="get">
+        <label className="filtro filtro-busca"><span className="filtro-tit">Buscar</span>
+          <input type="search" name="q" defaultValue={filtros.q} placeholder="Nombre, teléfono, empresa o zona" />
+        </label>
+        <label className="filtro"><span className="filtro-tit">Etapa</span>
+        <select name="etapa" className={filtros.etapa ? 'puesto' : undefined} defaultValue={filtros.etapa}>
           <option value="">Todas las etapas</option>
           {ETAPAS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
         </select>
-        <select name="linea" defaultValue={filtros.linea} aria-label="Línea">
+        </label>
+        <label className="filtro"><span className="filtro-tit">Línea</span>
+        <select name="linea" className={filtros.linea ? 'puesto' : undefined} defaultValue={filtros.linea}>
           <option value="">Todas las líneas</option>
           {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
+        </label>
         {listas.length > 0 && (
-          <select name="dato" defaultValue={filtros.dato} aria-label="Dato">
-            <option value="">Todos los datos</option>
+          <label className="filtro"><span className="filtro-tit">Dato</span>
+          <select name="dato" className={filtros.dato ? 'puesto' : undefined} defaultValue={filtros.dato}>
+            <option value="">Todos</option>
             {listas.map((c) => (
               <optgroup key={c.clave} label={c.nombre}>
                 {c.opciones.map((o) => <option key={o} value={`${c.clave}:${o}`}>{o}</option>)}
               </optgroup>
             ))}
           </select>
+          </label>
         )}
-        <select name="origen" defaultValue={filtros.origen} aria-label="Origen">
+        <label className="filtro"><span className="filtro-tit">Origen</span>
+        <select name="origen" className={filtros.origen ? 'puesto' : undefined} defaultValue={filtros.origen}>
           {ORIGENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
+        </label>
         {campanas.length > 0 && (
-          <select name="campana" defaultValue={filtros.campana} aria-label="Campaña">
+          <label className="filtro"><span className="filtro-tit">Campaña</span>
+          <select name="campana" className={filtros.campana ? 'puesto' : undefined} defaultValue={filtros.campana}>
             <option value="">Todas las campañas</option>
             {campanas.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
+          </label>
         )}
-        <button className="small">Filtrar</button>
-        {qs && <Link href="/ventas/contactos" className="small">Limpiar</Link>}
+        <button>Filtrar</button>
+        {qs && <Link href="/ventas/contactos" className="filtro-limpiar">Limpiar filtros</Link>}
       </form>
 
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>

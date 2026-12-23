@@ -1,37 +1,52 @@
-import Link from 'next/link';
+'use client';
+
+import { useOptimistic, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { AYUDA } from '@/lib/ayudas';
-import Icono from '../../Icono';
 import Ayuda from '../Ayuda';
 
-// Filtros de linea y asignado, como links (sin JS). Se comparten entre bandeja y tablero.
-export default function Filtros({ base, filtros = {}, usuarios = [], embudos = [] }) {
-  const url = (cambio) => {
-    const p = new URLSearchParams({ ...filtros, ...cambio });
-    for (const [k, v] of [...p]) if (!v) p.delete(k);
-    const s = p.toString();
-    return s ? `${base}?${s}` : base;
+// Desplegables para filtrar por linea y responsable. Se aplican al elegir y quedan en la
+// direccion de la pagina. Los comparten la bandeja y el embudo; `children` va adelante
+// (el buscador del embudo).
+export default function Filtros({ base, filtros = {}, usuarios = [], embudos = [], children }) {
+  const router = useRouter();
+  const [, start] = useTransition();
+  const [actuales, anticipar] = useOptimistic(filtros);
+
+  const aplicar = (nuevos) => {
+    const p = new URLSearchParams(Object.entries(nuevos).filter(([, v]) => v));
+    start(() => {
+      anticipar(nuevos);
+      router.push(p.size ? `${base}?${p}` : base);
+    });
   };
-  const chip = (activo, href, texto, icono) => (
-    <Link key={href + texto} href={href} className={`chip${activo ? ' activo' : ''}`} aria-current={activo ? 'true' : undefined}>
-      {icono && <Icono nombre={icono} size={14} />}{texto}
-    </Link>
-  );
-  const a = filtros.asignado || '';
+  const elegir = (campo) => (e) => aplicar({ ...actuales, [campo]: e.target.value });
+  const hayFiltro = Boolean(actuales.linea || actuales.asignado);
+
   return (
-    <div className="filtros-barra">
-      <div className="filtro-grupo">
-        <span className="filtro-tit">Línea<Ayuda tema="el filtro por línea" texto={AYUDA.filtroLinea} /></span>
-        {chip(!filtros.linea, url({ linea: '' }), 'Todas')}
-        {embudos.map((e) => chip(filtros.linea === e.id, url({ linea: e.id }), e.nombre, e.id))}
+    <div className="filtros-barra" role="group" aria-label="Filtros">
+      {children}
+      <div className="filtro">
+        <div className="filtro-tit"><label htmlFor="filtro-linea">Línea</label><Ayuda tema="el filtro por línea" texto={AYUDA.filtroLinea} /></div>
+        <select id="filtro-linea" className={actuales.linea ? 'puesto' : undefined} value={actuales.linea || ''} onChange={elegir('linea')}>
+          <option value="">Todas las líneas</option>
+          {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+        </select>
       </div>
-      <div className="filtro-grupo">
-        <span className="filtro-tit">Responsable<Ayuda tema="el filtro por responsable" texto={AYUDA.filtroAsignado} /></span>
-        {chip(!a, url({ asignado: '' }), 'Todos')}
-        {chip(a === 'yo', url({ asignado: 'yo' }), 'Míos')}
-        {chip(a === 'nadie', url({ asignado: 'nadie' }), 'Sin asignar')}
-        {usuarios.length > 0 && usuarios.length <= 8 &&
-          usuarios.map((u) => chip(a === String(u.id), url({ asignado: String(u.id) }), u.nombre))}
+      <div className="filtro">
+        <div className="filtro-tit"><label htmlFor="filtro-asignado">Responsable</label><Ayuda tema="el filtro por responsable" texto={AYUDA.filtroAsignado} /></div>
+        <select id="filtro-asignado" className={actuales.asignado ? 'puesto' : undefined} value={actuales.asignado || ''} onChange={elegir('asignado')}>
+          <option value="">Todos</option>
+          <option value="yo">Asignados a mí</option>
+          <option value="nadie">Sin asignar</option>
+          {usuarios.length > 0 && (
+            <optgroup label="Equipo">
+              {usuarios.map((u) => <option key={u.id} value={String(u.id)}>{u.nombre}</option>)}
+            </optgroup>
+          )}
+        </select>
       </div>
+      {hayFiltro && <button type="button" className="filtro-limpiar" onClick={() => aplicar({})}>Limpiar filtros</button>}
     </div>
   );
 }
