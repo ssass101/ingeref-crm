@@ -29,6 +29,7 @@ export const AYUDA = {
   semaforo: 'Mide cuánto tarda el equipo en contactarlo. Gris: esperando. Rojo: se avisó por mail y nadie lo abrió. Amarillo: abrieron el aviso, pero no contestaron desde acá. Verde: respondido.',
 
   // Charla
+  cuentaCharla: 'El WhatsApp o Instagram de Ingeref al que escribió el cliente. Le contestás desde esa misma cuenta.',
   agente: 'Dice si el agente de IA está contestando esta charla. Si le escribís vos, se pausa solo 12 horas para no pisarte.',
   pausar12: 'El agente deja de contestar esta charla por 12 horas y después vuelve solo.',
   pausarSiempre: 'El agente no contesta más esta charla hasta que toques «Retomar agente».',

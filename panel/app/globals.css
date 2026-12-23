@@ -1440,6 +1440,7 @@ button.dt-ia > .icono { margin-right: 0; }
 .vt .grid label { align-content: end; }
 
 /* Canales conectados a cada embudo (Conexion.js). */
+.cuenta { display: inline-flex; align-items: center; gap: 5px; color: var(--text); }
 .cx-lista { display: grid; gap: 8px; max-width: 860px; }
 .cx { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .cx-numero { font-weight: 600; font-variant-numeric: tabular-nums; }

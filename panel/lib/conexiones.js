@@ -9,6 +9,8 @@ const VIGENCIA = 5 * 60 * 1000;
 const VIGENCIA_ERROR = 30 * 1000;
 const ESPERA = 6000;
 const estados = new Map();
+// Último número o usuario que informó Meta de cada cuenta: no cambia, así que no vence.
+const numeros = new Map();
 
 const ESTADO_NUMERO = {
   PENDING: 'Meta todavía no terminó de activar el número.',
@@ -76,8 +78,26 @@ async function estadoDe(c) {
     console.error('[panel] estado de la cuenta de Meta:', err.message);
     valor = { estado: 'sin_verificar', detalle: 'Meta no respondió a tiempo.' };
   }
+  if (valor.numero) numeros.set(c.account_id, valor.numero);
   estados.set(c.account_id, { valor, vence: Date.now() + (valor.estado === 'conectado' ? VIGENCIA : VIGENCIA_ERROR) });
   return valor;
+}
+
+// { idCuenta: { canal, nombre, numero } } para mostrar por dónde entró cada charla. El número lo
+// sabe Meta: si todavía no se consultó se lo espera un momento, y si no llega va solo el nombre
+// (la bandeja lo pide de nuevo cada pocos segundos).
+export async function cuentasDeCharlas() {
+  const filas = await q('SELECT account_id, canal, nombre, usuario, waba_id, page_id, activa FROM hestia.cuentas');
+  const faltan = filas.filter((c) => !numeros.has(c.account_id));
+  if (faltan.length) {
+    await Promise.race([Promise.all(faltan.map(estadoDe)), new Promise((r) => { setTimeout(r, 1500); })]);
+  }
+  return Object.fromEntries(filas.map((c) => [c.account_id, {
+    canal: c.canal,
+    // El canal ya se ve en el logo: «WhatsApp empresas» queda «Empresas».
+    nombre: (c.nombre || '').replace(/^(whatsapp|instagram)\s+/i, '').replace(/^./, (x) => x.toUpperCase()),
+    numero: numeros.get(c.account_id) || c.usuario || '',
+  }]));
 }
 
 // { idEmbudo: [cuenta] } de los embudos dados. Un número atiende a todos los embudos de su
