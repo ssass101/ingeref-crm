@@ -12,6 +12,8 @@ import Filtros from '../Filtros';
 import Icono from '../../../Icono';
 import Ayuda from '../../Ayuda';
 import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
+import Encabezado from '../../Encabezado';
+import { Avatar, Canal, Etapa, Linea } from '../Pastillas';
 import Bandeja from './Bandeja';
 import { estadosRespuesta } from '@/lib/alertas';
 import { metaAnunciosConfigurado } from '@/lib/meta-anuncios';
@@ -156,14 +158,9 @@ export default async function BandejaPage({ searchParams }) {
 
   return (
     <>
-      <div className="spread">
-        <div>
-          <h1 style={{ margin: 0 }}>Bandeja</h1>
-          <p className="sub" style={{ margin: '4px 0 0' }}>
-            WhatsApp e Instagram de Ingeref. Contestá, asigná y mové la etapa desde acá. <Link href="/ventas">Ver tablero</Link>
-          </p>
-        </div>
-      </div>
+      <Encabezado icono="bandeja" titulo="Bandeja">
+        Los mensajes de WhatsApp e Instagram. Elegí una charla, contestala y, en la ficha del contacto, asignala, cambiala de etapa o agendá una tarea.
+      </Encabezado>
       <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} embudos={embudos} />
 
       <div className="bandeja">
@@ -184,17 +181,23 @@ export default async function BandejaPage({ searchParams }) {
         {lead && (
           <aside className="bandeja-lado" aria-label="Lead">
             <div className="card d-sec">
-              <div className="d-tit">{nombre}</div>
-              <p className="sub" style={{ margin: '0 0 8px', fontSize: 13 }}>
-                {[dato('empresa'), dato('cargo'), lead.telefono].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
-              </p>
-              <p className="nota-meta" style={{ margin: '0 0 8px' }}>
-                {lead.canal === 'instagram' ? 'Instagram' : lead.origen === 'manual' ? 'Cargado a mano' : 'WhatsApp'}
-                {' · '}{lead.linea ? nombres[lead.linea] : 'Línea de negocio sin definir'}
-              </p>
-              <div className="d-tit" style={{ fontSize: 13 }}>Asignado a<Ayuda tema="la asignación" texto={AYUDA.asignado} /></div>
+              <div className="ficha-cab">
+                <Avatar nombre={nombre} etapa={lead.etapa} grande />
+                <div>
+                  <h2>{nombre}</h2>
+                  <Etapa etapa={lead.etapa} label={ETAPA_LABEL[lead.etapa]} />
+                </div>
+              </div>
+              <ul className="ficha-datos">
+                <li className={lead.telefono ? undefined : 'apagado'}><Icono nombre="telefono" size={14} />{lead.telefono || 'Sin teléfono'}</li>
+                {(dato('empresa') || dato('cargo')) && <li><Icono nombre="edificio" size={14} />{[dato('empresa'), dato('cargo')].filter(Boolean).join(' · ')}</li>}
+                {dato('zona') && <li><Icono nombre="zona" size={14} />{dato('zona')}</li>}
+                <li><Linea linea={lead.linea} label={nombres[lead.linea]} /></li>
+                <li><Canal canal={lead.origen === 'manual' ? 'manual' : lead.canal} size={14} conTexto /></li>
+              </ul>
+              <div className="d-tit"><Icono nombre="responsable" size={14} />Asignado a<Ayuda tema="la asignación" texto={AYUDA.asignado} /></div>
               <FormAsignar key={`a-${lead.id}-${lead.asignado_a || 0}`} leadId={lead.id} asignado={lead.asignado_a} usuarios={usuarios} />
-              <div className="d-tit" style={{ fontSize: 13 }}>Etapa<Ayuda tema="la etapa" texto={`${ETAPA_LABEL[lead.etapa]}: ${AYUDA_ETAPA[lead.etapa]} ${AYUDA.etapa}`} /></div>
+              <div className="d-tit"><Icono nombre="embudo" size={14} />Etapa<Ayuda tema="la etapa" texto={`${ETAPA_LABEL[lead.etapa]}: ${AYUDA_ETAPA[lead.etapa]} ${AYUDA.etapa}`} /></div>
               <FormEtapa leadId={lead.id} etapa={lead.etapa} motivo={lead.motivo_perdida || ''} etapas={ETAPAS} montoConfirmado={datos.find((d) => d.clave === 'monto')?.fuente?.por === 'equipo'} />
               <p className="nota-meta" style={{ margin: '6px 0 0' }}>
                 Desde {fmtFecha(lead.etapa_desde)}

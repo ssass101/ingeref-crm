@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { moverEtapaForm, agregarNota, crearTarea, completarTarea, asignarLead } from '@/lib/leads-actions';
 import { useTransition } from 'react';
+import Icono from '../../Icono';
+import { Avatar, Etapa } from './Pastillas';
 
 export function Estado({ estado }) {
   if (estado?.error) return <p className="msg-error" style={{ fontSize: 13, margin: 0 }}>{estado.error}</p>;
@@ -40,7 +42,7 @@ export function FormNota({ leadId }) {
     <form action={accion} ref={ref} className="form-mini">
       <input type="hidden" name="lead_id" value={leadId} />
       <textarea name="texto" rows={3} placeholder="Ej.: lo llamo el jueves, quiere visita a la mañana" maxLength={4000} aria-label="Nota" />
-      <button className="small" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Agregar nota'}</button>
+      <button className="small" disabled={pendiente}><Icono nombre="notas" size={13} />{pendiente ? 'Guardando…' : 'Agregar nota'}</button>
       <Estado estado={estado} />
     </form>
   );
@@ -84,7 +86,7 @@ export function FormTarea({ leadId }) {
           <button key={t} type="button" className={`small${vence === diaMas(d) ? ' primary' : ''}`} onClick={() => setVence(diaMas(d))}>{t}</button>
         ))}
       </div>
-      <button className="small" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Agendar'}</button>
+      <button className="small" disabled={pendiente}><Icono nombre="proximas" size={13} />{pendiente ? 'Guardando…' : 'Agendar'}</button>
       <Estado estado={estado} />
     </form>
   );
@@ -96,8 +98,17 @@ const fmtVence = (v) => {
   return `${d}/${m}${a === String(new Date().getFullYear()) ? '' : '/' + a.slice(2)}`;
 };
 
+// "Hace 2 días", "Mañana"... a partir de la fecha AAAA-MM-DD.
+function cuandoVence(vence) {
+  const dias = Math.round((Date.parse(vence.slice(0, 10)) - Date.parse(diaMas(0))) / 86400000);
+  if (dias === 0) return 'Hoy';
+  if (dias === 1) return 'Mañana';
+  if (dias === -1) return 'Venció ayer';
+  return dias < 0 ? `Venció hace ${-dias} días` : `En ${dias} días`;
+}
+
 // Lista de tareas con tilde para marcarlas hechas. conLead: muestra a quien corresponde.
-export function ListaTareas({ tareas, conLead = false }) {
+export function ListaTareas({ tareas, conLead = false, etapaLabels = {} }) {
   const [, start] = useTransition();
   const [hechas, setHechas] = useState({});
   if (!tareas.length) return <p className="sub" style={{ margin: 0, fontSize: 13 }}>Sin tareas pendientes.</p>;
@@ -120,11 +131,19 @@ export function ListaTareas({ tareas, conLead = false }) {
               <span>
                 <span className="tarea-texto">{t.texto}</span>
                 <span className="nota-meta">
-                  {t.vencida && !hecha ? 'Vencida · ' : t.hoy && !hecha ? 'Hoy · ' : ''}{fmtVence(t.vence)}
-                  {conLead && <> · <a href={`/ventas/bandeja?lead=${t.lead_id}`}>{t.lead_nombre}{t.empresa ? ` (${t.empresa})` : ''}</a></>}
+                  {conLead
+                    ? <><Icono nombre="reloj" size={12} />{hecha ? 'Hecha' : cuandoVence(t.vence)} · {fmtVence(t.vence)}</>
+                    : <>{t.vencida && !hecha ? 'Vencida · ' : t.hoy && !hecha ? 'Hoy · ' : ''}{fmtVence(t.vence)}</>}
                 </span>
               </span>
             </label>
+            {conLead && (
+              <a className="tarea-lead" href={`/ventas/bandeja?lead=${t.lead_id}`} data-ayuda="Abre la charla y la ficha de este contacto.">
+                <Avatar nombre={t.lead_nombre} etapa={t.etapa} />
+                <span className="tarea-quien"><strong>{t.lead_nombre}</strong>{t.empresa && <span>{t.empresa}</span>}</span>
+                <Etapa etapa={t.etapa} label={etapaLabels[t.etapa]} />
+              </a>
+            )}
           </li>
         );
       })}

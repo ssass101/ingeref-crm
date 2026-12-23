@@ -33,6 +33,8 @@ export const AYUDA = {
   pausarSiempre: 'El agente no contesta más esta charla hasta que toques «Retomar agente».',
   retomar: 'El agente vuelve a contestar esta charla cuando el cliente escriba.',
 
+  colores: 'Blanco: lo que escribe el cliente. Violeta: lo que contestó el agente de IA. Azul: lo que contestó alguien del equipo, con su nombre.',
+
   // Ficha del contacto
   asignado: 'Quién se ocupa de este contacto. Si nadie lo tiene y contestás vos, queda asignado a vos.',
   etapa: 'El agente puede pasarlo a Calificado o a Perdido; los demás cambios los hace el equipo.',
@@ -45,7 +47,17 @@ export const AYUDA = {
   oportunidades: 'Otros pedidos de la misma persona, en esta línea de negocio o en otra. Cada uno tiene su etapa, su monto y su responsable, y comparten los datos del contacto y la empresa.',
   historial: 'Todo lo que pasó con este contacto, con fecha y autor: etapas, notas, tareas y avisos.',
 
+  // Tareas
+  agendarTarea: 'Las tareas se agendan desde la ficha de cada contacto: abrí la charla y usá la sección Tareas de la ficha.',
+  tareasGrupo: {
+    vencidas: 'Se pasó la fecha y nadie las tildó. Conviene empezar por estas.',
+    hoy: 'Lo que hay que hacer hoy. Junto con las vencidas, son las que cuenta el número rojo del menú.',
+    proximas: 'Lo que viene en las próximas dos semanas. Pasa solo a Para hoy cuando llega la fecha.',
+  },
+
   // Contactos
+  columnaEtapa: 'En qué punto de la venta está. Los colores son los mismos del embudo. Dejá el cursor sobre cada etapa para ver qué significa.',
+  columnaTareas: 'Cuántas tareas pendientes tiene agendadas.',
   exportar: 'Descarga la lista en un archivo que se abre con Excel, con los filtros que tengas puestos.',
   campanas: 'Cuántos contactos trajo cada campaña y hasta qué etapa llegaron. Ayuda a ver qué anuncio trae clientes y no solo consultas.',
 
@@ -53,6 +65,8 @@ export const AYUDA = {
   modoCampo: '«La IA lo pregunta»: el agente lo averigua en la charla. «Lo anota si aparece»: no lo pregunta, pero lo carga si alguien lo menciona. «Lo carga el equipo»: la IA no lo toca. «Apagado»: no se ve en la ficha; si tenía datos, se conservan.',
 
   // Usuarios
+  estadoUsuario: 'Un usuario inactivo no puede entrar al CRM. Sus notas y tareas no se borran.',
+  cambiarClave: 'Le pone una contraseña nueva a ese usuario, de 10 caracteres o más. Pasásela por un canal seguro.',
   rol: 'Equipo Ingeref usa la bandeja, el embudo, los contactos y las tareas. La agencia, además, administra usuarios y puede pausar los agentes.',
   avisos: 'De qué líneas de negocio le llegan mails: contacto calificado y contacto sin respuesta. El resumen diario le llega a quien tenga marcada al menos una.',
   dosPasos: 'Un código del celular que se pide además de la contraseña. «Resetear» lo borra para configurarlo de nuevo, por ejemplo si cambió de teléfono.',

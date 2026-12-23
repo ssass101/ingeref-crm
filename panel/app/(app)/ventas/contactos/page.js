@@ -6,19 +6,24 @@ import { listarEmbudos, nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
 import Icono from '../../../Icono';
+import Encabezado from '../../Encabezado';
+import { Avatar, Etapa, Linea } from '../Pastillas';
 import Ayuda from '../../Ayuda';
-import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
+import { AYUDA } from '@/lib/ayudas';
 
 export const dynamic = 'force-dynamic';
 
 const ORIGENES = [['', 'Todos los orígenes'], ['anuncio', 'Anuncio'], ['organico', 'Orgánico'], ['manual', 'Cargado a mano']];
 
-function origenDe(c) {
-  if (c.origen === 'manual') return 'A mano';
-  if (c.origen_tipo === 'ad') return c.campana ? `Anuncio · ${c.campana}` : 'Anuncio';
-  if (c.origen_tipo) return 'Orgánico';
-  return '—';
+function Origen({ c }) {
+  if (c.origen === 'manual') return <span className="dato-icono"><Icono nombre="manual" size={14} />A mano</span>;
+  if (c.origen_tipo === 'ad') return <span className="dato-icono es-anuncio"><Icono nombre="anuncio" size={14} />{c.campana || 'Anuncio'}</span>;
+  if (c.origen_tipo) return <span className="dato-icono es-organico"><Icono nombre="organico" size={14} />Orgánico</span>;
+  return <Vacio />;
 }
+
+const Vacio = () => <span className="apagado">—</span>;
+const Th = ({ icono, children }) => <th><span className="th-icono"><Icono nombre={icono} size={13} />{children}</span></th>;
 
 // Lista de contactos: una fila por persona (las oportunidades del mismo contacto o teléfono se juntan).
 export default async function Contactos({ searchParams }) {
@@ -35,16 +40,14 @@ export default async function Contactos({ searchParams }) {
 
   return (
     <>
-      <div className="spread">
-        <div>
-          <h1>Contactos</h1>
-          <p className="sub">Todas las personas que escribieron o cargaste a mano. Cada una aparece una sola vez, aunque tenga más de una oportunidad.</p>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <Encabezado icono="contactos" titulo="Contactos" acciones={(
+        <>
           <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small" data-ayuda={AYUDA.exportar}><Icono nombre="descargar" size={14} />Exportar CSV</a>
           <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
-        </div>
-      </div>
+        </>
+      )}>
+        Todas las personas que escribieron o cargaste a mano. Cada una aparece una sola vez, aunque tenga más de una oportunidad.
+      </Encabezado>
 
       <form className="filtros-barra" method="get">
         <label className="filtro filtro-busca"><span className="filtro-tit">Buscar</span>
@@ -87,36 +90,51 @@ export default async function Contactos({ searchParams }) {
           </select>
           </label>
         )}
-        <button>Filtrar</button>
+        <button><Icono nombre="filtro" size={13} />Filtrar</button>
         {qs && <Link href="/ventas/contactos" className="filtro-limpiar">Limpiar filtros</Link>}
       </form>
 
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-        <table>
+        <table className="tabla-contactos">
           <thead>
             <tr>
-              <th>Nombre</th><th>Teléfono</th>{usa('empresa') && <th>Empresa</th>}{usa('zona') && <th>Zona</th>}<th>Línea de negocio</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></th><th>Tareas</th>
+              <Th icono="contactos">Contacto</Th>
+              {usa('empresa') && <Th icono="edificio">Empresa</Th>}
+              {usa('zona') && <Th icono="zona">Zona</Th>}
+              <Th icono="etiqueta">Línea de negocio</Th>
+              <Th icono="embudo">Etapa<Ayuda tema="la columna Etapa" texto={AYUDA.columnaEtapa} /></Th>
+              <Th icono="anuncio">Origen<Ayuda tema="la columna Origen" texto={AYUDA.origen} /></Th>
+              <Th icono="reloj">Último mensaje</Th>
+              <Th icono="mensaje">Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></Th>
+              <Th icono="tareas">Tareas<Ayuda tema="la columna Tareas" texto={AYUDA.columnaTareas} /></Th>
             </tr>
           </thead>
           <tbody>
             {contactos.length === 0 && (
-              <tr><td colSpan={10} className="empty">{qs ? 'Nada coincide con la búsqueda.' : 'Todavía no hay contactos.'}</td></tr>
+              <tr><td colSpan={9}>
+                <div className="kb-vacio kb-nuevo"><Icono nombre="contactos" size={24} />{qs ? 'Nada coincide con la búsqueda. Probá con otra palabra o limpiá los filtros.' : 'Todavía no hay contactos. Aparecen solos cuando alguien escribe, o los sumás con «Cargar contacto».'}</div>
+              </td></tr>
             )}
             {contactos.map((c) => (
               <tr key={c.id}>
                 <td>
-                  <Link href={`/ventas/bandeja?lead=${c.id}`}>{c.nombre || 'Sin nombre'}</Link>
-                  {c.oportunidades > 1 && <span className="nota-meta"> · {c.oportunidades} oportunidades</span>}
+                  <div className="quien">
+                    <Avatar nombre={c.nombre} etapa={c.etapa} canal={c.origen} />
+                    <div>
+                      <Link href={`/ventas/bandeja?lead=${c.id}`}>{c.nombre || 'Sin nombre'}</Link>
+                      {c.oportunidades > 1 && <span className="nota-meta"> · {c.oportunidades} oportunidades</span>}
+                      <div className="nota-meta">{c.telefono || 'Sin teléfono'}</div>
+                    </div>
+                  </div>
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>{c.telefono || '—'}</td>
-                {usa('empresa') && <td>{c.empresa || '—'}</td>}
-                {usa('zona') && <td>{c.ciudad || '—'}</td>}
-                <td>{nombres[c.linea] || '—'}</td>
-                <td><span className="badge" data-ayuda={AYUDA_ETAPA[c.etapa]}>{ETAPA_LABEL[c.etapa] || c.etapa}</span></td>
-                <td title={[c.conjunto && `Conjunto: ${c.conjunto}`, c.anuncio && `Anuncio: ${c.anuncio}`].filter(Boolean).join('\n') || undefined}>{origenDe(c)}</td>
+                {usa('empresa') && <td>{c.empresa || <Vacio />}</td>}
+                {usa('zona') && <td>{c.ciudad || <Vacio />}</td>}
+                <td><Linea linea={c.linea} label={nombres[c.linea]} /></td>
+                <td><Etapa etapa={c.etapa} label={ETAPA_LABEL[c.etapa]} /></td>
+                <td title={[c.conjunto && `Conjunto: ${c.conjunto}`, c.anuncio && `Anuncio: ${c.anuncio}`].filter(Boolean).join('\n') || undefined}><Origen c={c} /></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtFecha(c.ultimo_contacto)}</td>
-                <td>{est[c.id]?.color ? <Semaforo s={est[c.id]} corto /> : est[c.id]?.primerContacto ? <span className="nota-meta">Contactado {fmtFecha(est[c.id].primerContacto)}</span> : ''}</td>
-                <td>{c.tareas > 0 ? c.tareas : ''}</td>
+                <td>{est[c.id]?.color ? <Semaforo s={est[c.id]} corto /> : est[c.id]?.primerContacto ? <span className="nota-meta">Contactado {fmtFecha(est[c.id].primerContacto)}</span> : <Vacio />}</td>
+                <td>{c.tareas > 0 ? <span className="dato-icono es-tarea"><Icono nombre="tareas" size={14} />{c.tareas}</span> : <Vacio />}</td>
               </tr>
             ))}
           </tbody>
@@ -126,11 +144,16 @@ export default async function Contactos({ searchParams }) {
 
       {resumen.length > 0 && (
         <>
-          <h2 className="bloque" style={{ marginTop: 24 }}>Por campaña <span>últimos 90 días · cuántos leads trajo cada una y hasta dónde llegaron</span><Ayuda tema="el resumen por campaña" texto={AYUDA.campanas} /></h2>
+          <h2 className="bloque con-icono" style={{ marginTop: 24 }}><Icono nombre="anuncio" size={17} />Por campaña <span>últimos 90 días · cuántos leads trajo cada una y hasta dónde llegaron</span><Ayuda tema="el resumen por campaña" texto={AYUDA.campanas} /></h2>
           <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
             <table className="resumen-campanas">
               <thead>
-                <tr><th>Origen</th><th className="n">Leads</th><th className="n">Calificados</th><th className="n">Visita o reunión</th><th className="n">Presupuesto</th><th className="n">Ganados</th></tr>
+                <tr>
+                  <th>Origen</th>
+                  {[['nuevo', 'Leads'], ['calificado', 'Calificados'], ['visita', 'Visita o reunión'], ['presupuesto', 'Presupuesto'], ['ganado', 'Ganados']].map(([k, t]) => (
+                    <th key={k} className="n"><span className={`kb-tit kb-${k}`}><Icono nombre={k} size={13} />{t}</span></th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
                 {resumen.map((r) => (

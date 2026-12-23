@@ -1321,3 +1321,113 @@ button.dt-ia > .icono { margin-right: 0; }
 @media (max-width: 640px) {
   .em-campo { grid-template-columns: 1fr; gap: 6px; }
 }
+/* ---- Piezas comunes: encabezado, etapa, línea de negocio, canal e iniciales ---- */
+.enc { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.enc-icono { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: #16347f; color: #fff; }
+.enc-txt { flex: 1 1 260px; min-width: 0; }
+.vt .enc h1 { margin: 0; line-height: 1.2; }
+.enc .sub { margin: 3px 0 0; }
+.enc-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.pastilla {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; font-size: 12px; font-weight: 600;
+  background: color-mix(in srgb, var(--etapa) 13%, var(--surface)); color: color-mix(in srgb, var(--etapa) 72%, var(--text));
+}
+.pastilla .icono { color: var(--etapa); }
+.rol-admin { --etapa: #7c5cd6; } .rol-equipo { --etapa: #2f6bff; }
+.dato-icono { display: inline-flex; align-items: center; gap: 6px; }
+.dato-icono .icono { color: var(--muted); }
+.es-anuncio .icono { color: #c27a0a; } .es-organico .icono { color: #15915a; } .es-tarea .icono { color: var(--brand); }
+.apagado, .apagado .icono { color: var(--muted); }
+.canal { display: inline-flex; align-items: center; gap: 5px; }
+.canal-whatsapp .icono { color: #1faa55; } .canal-instagram .icono { color: #d62f7f; } .canal-manual .icono { color: var(--muted); }
+
+.avatar {
+  --etapa-av: var(--etapa, var(--brand)); position: relative; display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%;
+  background: color-mix(in srgb, var(--etapa-av) 16%, var(--surface)); color: color-mix(in srgb, var(--etapa-av) 75%, var(--text)); font-size: 12.5px; font-weight: 700; line-height: 1;
+}
+.avatar.grande { width: 46px; height: 46px; font-size: 16px; }
+.avatar .canal { position: absolute; right: -4px; bottom: -3px; padding: 2px; border-radius: 50%; background: var(--surface); }
+.quien { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* ---- Tablas con íconos en los títulos ---- */
+.vt th { text-transform: none; letter-spacing: 0; font-size: 12.5px; white-space: nowrap; background: var(--bg); }
+.th-icono { display: inline-flex; align-items: center; }
+.th-icono > .icono { margin-right: 6px; }
+.tabla-contactos td { vertical-align: middle; font-size: 13.5px; line-height: 1.35; }
+.tabla-contactos th, .tabla-contactos td { padding: 9px; }
+.tabla-contactos th button.ayuda-q { margin-left: 4px; }
+.tabla-contactos tbody tr:hover td { background: color-mix(in srgb, var(--brand) 4%, var(--surface)); }
+.tabla-contactos .quien a { font-weight: 600; }
+.tabla-contactos .quien { min-width: 160px; }
+.vt h2.con-icono { align-items: center; gap: 8px; }
+.con-icono > .icono { color: var(--brand); }
+.resumen-campanas th .kb-tit { justify-content: flex-end; }
+
+/* ---- Bandeja ---- */
+.vt .bj-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px; }
+.bj-cuerpo { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.vt .bj-etapa { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; font-size: 11.5px; color: var(--muted); }
+.bj-etapa .pastilla { font-size: 11px; padding: 1px 6px; }
+.bj-etapa .dato-icono { gap: 4px; }
+.estado-agente {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 4px; font-size: 12px; font-weight: 600;
+  background: color-mix(in srgb, #7c5cd6 14%, var(--surface)); color: color-mix(in srgb, #7c5cd6 72%, var(--text));
+}
+.estado-agente.en-pausa { background: color-mix(in srgb, #c27a0a 15%, var(--surface)); color: color-mix(in srgb, #c27a0a 72%, var(--text)); }
+.bj-leyenda { display: flex; align-items: center; gap: 14px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+.bj-leyenda > span { display: inline-flex; align-items: center; gap: 5px; }
+.bj-leyenda > span::before { content: ''; width: 10px; height: 10px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); background: var(--surface); }
+.bj-leyenda .l-agente::before { background: color-mix(in srgb, #7c5cd6 35%, var(--surface)); border-color: #7c5cd6; }
+.bj-leyenda .l-equipo::before { background: color-mix(in srgb, var(--brand) 35%, var(--surface)); border-color: var(--brand); }
+.vt .msg.out { background: color-mix(in srgb, #7c5cd6 10%, var(--surface)); border-color: color-mix(in srgb, #7c5cd6 26%, var(--line)); box-shadow: none; }
+.vt .msg.out.humano { background: color-mix(in srgb, var(--brand) 11%, var(--surface)); border-color: color-mix(in srgb, var(--brand) 30%, var(--line)); box-shadow: none; }
+.vt .msg.in { box-shadow: none; }
+.vt .msg { border-radius: 6px; padding: 8px 11px; }
+.msg-quien .icono { margin-right: 4px; color: #7c5cd6; }
+.msg.humano .msg-quien .icono { color: var(--brand); }
+.bj-aviso { display: flex; gap: 8px; margin: 0; padding: 9px 11px; flex: 1 1 100%; border-radius: 4px; font-size: 13px; background: color-mix(in srgb, #c27a0a 12%, var(--surface)); }
+.bj-aviso .icono { color: #c27a0a; margin-top: 2px; }
+.bj-sin-charla { margin: auto; max-width: 280px; }
+
+/* ---- Ficha del contacto ---- */
+.ficha-cab { display: flex; align-items: center; gap: 12px; }
+.vt .ficha-cab h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.ficha-datos { list-style: none; margin: 4px 0 6px; padding: 0; display: grid; gap: 5px; font-size: 13px; }
+.ficha-datos li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.ficha-datos .icono { color: var(--muted); }
+.ficha-datos .dato-icono, .ficha-datos .canal { gap: 8px; }
+.ficha-datos .canal-whatsapp .icono { color: #1faa55; } .ficha-datos .canal-instagram .icono { color: #d62f7f; }
+.vt .d-tit, .vt .bandeja-lado summary.d-tit { display: flex; align-items: center; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); }
+.vt .d-tit > .icono { color: var(--brand); margin-right: 7px; }
+.vt summary.d-tit::after { content: ''; width: 7px; height: 7px; margin: 0 4px 3px auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.vt details[open] > summary.d-tit::after { transform: rotate(-135deg); margin-bottom: -3px; }
+.vt .notas li { padding: 8px 10px; border-radius: 4px; background: color-mix(in srgb, #c27a0a 9%, var(--surface)); }
+
+/* ---- Tareas: vencidas, hoy y próximas ---- */
+.tareas-tablero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.t-vencidas { --etapa: #d23f31; } .t-hoy { --etapa: #c27a0a; } .t-proximas { --etapa: #2f6bff; }
+.tareas-col { background: var(--surface); border: 1px solid var(--line); border-top: 2px solid var(--etapa); border-radius: 6px; }
+.tareas-col .tareas { margin: 0; padding: 8px; }
+.tareas-col .tareas li { border: 1px solid var(--line); border-radius: 4px; padding: 10px; display: grid; gap: 10px; }
+.tareas-col .tareas label { color: var(--text); gap: 10px; }
+.vt .tareas-col .tareas input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--etapa); }
+.tareas-col .tarea-texto { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.tareas-col .nota-meta .icono { margin-right: 4px; }
+.vt .tareas-col li:not(.hecha) .nota-meta { color: color-mix(in srgb, var(--etapa) 75%, var(--text)); font-weight: 600; }
+.tarea-lead { display: flex; align-items: center; gap: 9px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text); }
+.tarea-lead:hover { text-decoration: none; }
+.tarea-lead:hover strong { color: var(--brand); }
+.tarea-lead .avatar { width: 30px; height: 30px; font-size: 11px; }
+.tarea-quien { flex: 1; min-width: 0; display: grid; font-size: 13px; line-height: 1.3; }
+.tarea-quien strong { font-weight: 600; }
+.tarea-quien span { color: var(--muted); font-size: 12px; }
+@media (max-width: 1000px) { .tareas-tablero { grid-template-columns: 1fr; } }
+
+/* ---- Usuarios ---- */
+.casillas { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.vt .casillas label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; white-space: nowrap; }
+.vt .casillas input { width: 15px; height: 15px; accent-color: var(--brand); }
+.casillas .icono { color: var(--muted); }
+.tabla-usuarios .casillas { flex-direction: column; margin-bottom: 4px; }
+.vt .grid label { align-content: end; }

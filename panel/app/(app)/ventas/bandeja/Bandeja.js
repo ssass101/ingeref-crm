@@ -6,6 +6,8 @@ import { enviarMensaje, pausarAgente, retomarAgente } from '@/lib/leads-actions'
 import { fmtHora, fmtDia, diaKey, fmtFecha } from '@/lib/format';
 import Icono from '../../../Icono';
 import Semaforo from '../Semaforo';
+import Ayuda from '../../Ayuda';
+import { Avatar, Canal, Etapa, Linea } from '../Pastillas';
 import { AYUDA } from '@/lib/ayudas';
 
 const CADA_MS = 5000;
@@ -118,8 +120,10 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
         <div className="bj-busca">
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nombre, teléfono o texto" aria-label="Buscar charla" />
         </div>
-        {lista.length === 0 && <p className="empty" style={{ padding: 16 }}>Todavía no hay charlas.</p>}
-        {lista.length > 0 && visibles.length === 0 && <p className="empty" style={{ padding: 16 }}>Nada coincide.</p>}
+        {lista.length === 0 && (
+          <div className="kb-vacio kb-nuevo"><Icono nombre="bandeja" size={24} />{filtros.linea || filtros.asignado ? 'Ninguna charla coincide con los filtros.' : 'Todavía no hay charlas. Cuando alguien escriba por WhatsApp o Instagram, aparece acá.'}</div>
+        )}
+        {lista.length > 0 && visibles.length === 0 && <div className="kb-vacio kb-nuevo"><Icono nombre="bandeja" size={24} />Nada coincide con la búsqueda.</div>}
         {visibles.map((l) => (
           <Link
             key={l.id}
@@ -127,6 +131,8 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
             className={`bj-item${l.id === leadId ? ' activo' : ''}`}
             aria-current={l.id === leadId ? 'true' : undefined}
           >
+            <Avatar nombre={l.nombre} etapa={l.etapa} canal={l.canal} />
+            <div className="bj-cuerpo">
             <div className="bj-top">
               <strong className="bj-nombre">{l.nombre || l.telefono || 'Sin nombre'}</strong>
               <span className="bj-hora">{cuando(l.ultimo_ts)}</span>
@@ -135,33 +141,43 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
               <span className="bj-prev">{l.ultima_direccion === 'saliente' ? 'Vos/Agente: ' : ''}{l.ultimo_texto}</span>
               {l.sin_leer > 0 && l.id !== leadId && <span className="bj-badge">{l.sin_leer}</span>}
             </div>
-            <span className="bj-etapa">
-              {l.canal === 'instagram' ? 'IG' : 'WA'}
-              {l.linea ? ` · ${lineaLabels[l.linea]}` : ''} · {etapaLabels[l.etapa] || l.etapa}
-              {l.asignado_nombre ? ` · ${l.asignado_nombre}` : ' · sin asignar'}
-              {l.sem?.color && <> · <Semaforo s={l.sem} corto /></>}
-            </span>
+            <div className="bj-etapa">
+              <Etapa etapa={l.etapa} label={etapaLabels[l.etapa]} />
+              {l.linea && <Linea linea={l.linea} label={lineaLabels[l.linea]} />}
+            </div>
+            <div className="bj-etapa">
+              <span className={`dato-icono${l.asignado_nombre ? '' : ' apagado'}`}><Icono nombre="responsable" size={13} />{l.asignado_nombre || 'Sin asignar'}</span>
+              {l.sem?.color && <Semaforo s={l.sem} corto />}
+            </div>
+            </div>
           </Link>
         ))}
       </nav>
 
       <section className="bandeja-chat card" aria-label="Conversación">
         {!leadId ? (
-          <p className="empty" style={{ padding: 16 }}>
-            {manual ? 'Lead cargado a mano: no tiene charla de WhatsApp ni de Instagram.' : 'Elegí una charla.'}
-          </p>
+          <div className="kb-vacio kb-nuevo bj-sin-charla">
+            <Icono nombre={manual ? 'manual' : 'mensaje'} size={28} />
+            {manual ? 'Este contacto se cargó a mano: no tiene charla de WhatsApp ni de Instagram.' : 'Elegí una charla de la lista para leerla y contestar.'}
+          </div>
         ) : (
           <>
             <header className="bj-chat-head">
-              <div>
-                <strong>{nombre}</strong>
-                {actual?.sem?.color && <div><Semaforo s={actual.sem} /></div>}
+              <div className="quien">
+                <Avatar nombre={nombre} etapa={actual?.etapa} />
+                <div>
+                  <strong>{nombre}</strong>
+                  <div className="bj-etapa">
+                    {actual && <Canal canal={actual.canal} conTexto />}
+                    {actual?.sem?.color && <Semaforo s={actual.sem} />}
+                  </div>
+                </div>
               </div>
               <div className="bj-agente">
                 {pausado ? (
                   <>
-                    <span className="badge" data-ayuda={estado.corte ? 'El agente mandó un cierre y no vuelve a responder en esta charla.' : AYUDA.agente}>
-                      {estado.corte
+                    <span className="estado-agente en-pausa" data-ayuda={estado.corte ? 'El agente mandó un cierre y no vuelve a responder en esta charla.' : AYUDA.agente}>
+                      <Icono nombre="pausar" size={14} />{estado.corte
                         ? `Cortada: ${estado.corte}`
                         : <>Agente en pausa{estado.pausaIndefinida ? '' : ` hasta las ${fmtHora(estado.pausaHasta)}`}</>}
                     </span>
@@ -169,7 +185,7 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
                   </>
                 ) : (
                   <>
-                    <span className="badge ok" data-ayuda={AYUDA.agente}>Agente activo</span>
+                    <span className="estado-agente" data-ayuda={AYUDA.agente}><Icono nombre="agente" size={14} />Agente activo</span>
                     <button type="button" className="small" data-ayuda={AYUDA.pausar12} onClick={() => pausa(12)}><Icono nombre="pausar" size={13} />Pausar 12 h</button>
                     <button type="button" className="small" data-ayuda={AYUDA.pausarSiempre} onClick={() => pausa(null)}><Icono nombre="pausar" size={13} />Pausar hasta retomarlo</button>
                   </>
@@ -177,8 +193,13 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
               </div>
             </header>
 
+            <div className="bj-leyenda">
+              <span className="l-cliente">Cliente</span><span className="l-agente"><Icono nombre="agente" size={12} />Agente de IA</span><span className="l-equipo"><Icono nombre="cuenta" size={12} />Equipo</span>
+              <Ayuda tema="cada color de los mensajes" texto={AYUDA.colores} />
+            </div>
+
             <div className="chat-scroll bj-scroll" ref={scrollRef}>
-              {mensajes.length === 0 && <p className="empty">Todavía no hay mensajes guardados de esta charla.</p>}
+              {mensajes.length === 0 && <div className="kb-vacio kb-nuevo"><Icono nombre="mensaje" size={24} />Todavía no hay mensajes guardados de esta charla.</div>}
               {mensajes.map((m) => {
                 const k = diaKey(m.ts);
                 const mostrarDia = k !== ultimoDia;
@@ -189,7 +210,7 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
                   <div key={m.id} style={{ display: 'contents' }}>
                     {mostrarDia && <div className="msg-dia">{fmtDia(m.ts)}</div>}
                     <div className={`msg ${saliente ? 'out' : 'in'}${saliente && m.usuario ? ' humano' : ''}`}>
-                      <div className="msg-quien">{quien} · {fmtHora(m.ts)}</div>
+                      <div className="msg-quien">{saliente && <Icono nombre={m.usuario ? 'cuenta' : 'agente'} size={12} />}{quien} · {fmtHora(m.ts)}</div>
                       {m.media_tipo === 'image' && m.media_id && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <a href={`/api/media/${m.id}`} target="_blank" rel="noopener noreferrer"><img className="msg-foto" src={`/api/media/${m.id}`} alt="Foto enviada por el cliente" loading="lazy" /></a>
@@ -204,12 +225,12 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
 
             <form className="bj-caja" onSubmit={enviar}>
               {!configurada ? (
-                <p className="sub" style={{ margin: 0 }}>Falta cargar META_TOKEN en Railway para contestar desde acá.</p>
+                <p className="bj-aviso"><Icono nombre="alerta" size={16} /><span>Falta conectar la cuenta de Meta para contestar desde acá (META_TOKEN en Railway).</span></p>
               ) : !ventana ? (
-                <p className="sub" style={{ margin: 0 }}>
+                <p className="bj-aviso"><Icono nombre="reloj" size={16} /><span>
                   Pasaron más de 24 h desde el último mensaje del cliente: Meta no deja escribir libre.
                   Para retomar, llamalo o escribile desde el celular.
-                </p>
+                </span></p>
               ) : (
                 <>
                   <textarea
@@ -228,7 +249,7 @@ export default function Bandeja({ listaInicial, leadId, nombre, mensajesIniciale
               {error && <p className="msg-error" style={{ fontSize: 13, margin: 0, flexBasis: '100%' }}>{error}</p>}
               {configurada && ventana && !error && (
                 <p className="nota-meta" style={{ margin: 0, flexBasis: '100%' }}>
-                  Al contestar, el agente se pausa 12 h en esta charla. Se puede escribir libre hasta el {fmtFecha(estado.ventanaCierra)}.
+                  <Icono nombre="reloj" size={12} /> Al contestar, el agente se pausa 12 h en esta charla. Se puede escribir libre hasta el {fmtFecha(estado.ventanaCierra)}.
                 </p>
               )}
             </form>
