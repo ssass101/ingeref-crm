@@ -61,23 +61,40 @@ export async function Conexion({ embudos, embudo }) {
   );
 }
 
-export async function ConexionesTablero({ embudos, esAdmin }) {
+// Renglón bajo los filtros del tablero. Con una línea elegida, sus canales y cómo están. Con
+// todas, nada: solo avisa si se cortó un canal que ya venía recibiendo mensajes.
+export async function ConexionTablero({ embudos, linea, esAdmin }) {
   const mapa = await conexionesDe(embudos);
+  const embudo = embudos.find((e) => e.id === linea);
+
+  if (!embudo) {
+    const cortados = new Map();
+    for (const e of embudos) {
+      for (const c of mapa[e.id]) if (c.estado === 'error' && c.ultimo) cortados.set(c.id, { ...c, embudo: e });
+    }
+    return [...cortados.values()].map((c) => (
+      <p key={c.id} className="cx-aviso" role="alert">
+        <Icono nombre="alerta" size={15} />
+        <span>
+          <strong>Se cortó {c.canal === 'instagram' ? 'el Instagram' : 'el WhatsApp'} {c.numero}</strong> ({lista([c.embudo.nombre, ...c.compartido])}). {c.detalle}{' '}
+          {esAdmin && <Link href={`/admin/embudos?e=${c.embudo.id}`}>Ver detalle</Link>}
+        </span>
+      </p>
+    ));
+  }
+
+  const cuentas = mapa[embudo.id];
   return (
-    <ul className="cx-tablero" aria-label="Canales conectados a cada línea de negocio">
-      {embudos.map((e) => (
-        <li key={e.id}>
-          <strong><Icono nombre={e.id} size={14} />{esAdmin ? <Link href={`/admin/embudos?e=${e.id}`}>{e.nombre}</Link> : e.nombre}</strong>
-          {mapa[e.id].map((c) => (
-            <span key={c.id} className="cx-canal" data-ayuda={[c.detalle, cuando(c.ultimo), c.compartido.length > 0 && `Compartido con ${lista(c.compartido)}.`].filter(Boolean).join(' ')}>
-              <Canal canal={c.canal} /><span className="cx-numero">{c.numero}</span><Estado estado={c.estado} />
-            </span>
-          ))}
-          {!mapa[e.id].some((c) => c.canal === 'whatsapp') && (
-            <span className="cx-canal"><Canal canal="whatsapp" /><Estado estado="ninguno" /></span>
-          )}
-        </li>
+    <p className="cx-linea">
+      {cuentas.map((c) => (
+        <span key={c.id} className="cx-canal" data-ayuda={[c.detalle, cuando(c.ultimo), c.compartido.length > 0 && `Compartido con ${lista(c.compartido)}.`].filter(Boolean).join(' ')}>
+          <Canal canal={c.canal} /><span className="cx-numero">{c.numero}</span><Estado estado={c.estado} />
+        </span>
       ))}
-    </ul>
+      {!cuentas.some((c) => c.canal === 'whatsapp') && (
+        <span className="cx-canal" data-ayuda="Esta línea de negocio todavía no tiene un WhatsApp propio."><Canal canal="whatsapp" conTexto /><Estado estado="ninguno" /></span>
+      )}
+      {esAdmin && <Link href={`/admin/embudos?e=${embudo.id}`}>Ver detalle</Link>}
+    </p>
   );
 }

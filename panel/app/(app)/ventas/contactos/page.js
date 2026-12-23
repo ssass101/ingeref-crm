@@ -6,6 +6,7 @@ import { listarEmbudos, nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
 import Icono from '../../../Icono';
+import FormFiltros from './FormFiltros';
 import Encabezado from '../../Encabezado';
 import { Avatar, Etapa, Linea } from '../Pastillas';
 import Ayuda from '../../Ayuda';
@@ -49,20 +50,17 @@ export default async function Contactos({ searchParams }) {
         Todas las personas que escribieron o cargaste a mano. Cada una aparece una sola vez, aunque tenga más de una oportunidad.
       </Encabezado>
 
-      <form className="filtros-barra" method="get">
-        <label className="filtro filtro-busca"><span className="filtro-tit">Buscar</span>
-          <input type="search" name="q" defaultValue={filtros.q} placeholder="Nombre, teléfono, empresa o zona" />
+      <FormFiltros key={qs}>
+        <label className="filtro filtro-principal"><span className="filtro-tit"><Icono nombre={filtros.linea || 'etiqueta'} size={14} />Línea de negocio</span>
+        <select name="linea" className={filtros.linea ? 'puesto' : undefined} defaultValue={filtros.linea}>
+          <option value="">Todas</option>
+          {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+        </select>
         </label>
         <label className="filtro"><span className="filtro-tit">Etapa</span>
         <select name="etapa" className={filtros.etapa ? 'puesto' : undefined} defaultValue={filtros.etapa}>
           <option value="">Todas las etapas</option>
           {ETAPAS.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
-        </select>
-        </label>
-        <label className="filtro"><span className="filtro-tit">Línea de negocio</span>
-        <select name="linea" className={filtros.linea ? 'puesto' : undefined} defaultValue={filtros.linea}>
-          <option value="">Todas</option>
-          {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
         </label>
         {listas.length > 0 && (
@@ -90,9 +88,14 @@ export default async function Contactos({ searchParams }) {
           </select>
           </label>
         )}
-        <button><Icono nombre="filtro" size={13} />Filtrar</button>
         {qs && <Link href="/ventas/contactos" className="filtro-limpiar">Limpiar filtros</Link>}
-      </form>
+        <div className="filtro-busca">
+          <label className="filtro"><span className="filtro-tit">Buscar</span>
+            <input type="search" name="q" defaultValue={filtros.q} placeholder="Nombre, teléfono, empresa o zona" />
+          </label>
+          <button>Buscar</button>
+        </div>
+      </FormFiltros>
 
       <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="tabla-contactos">

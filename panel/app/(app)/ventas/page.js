@@ -5,7 +5,7 @@ import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosVi
 import { listarEmbudos, nombresDeEmbudos } from '@/lib/embudos';
 import Icono from '../../Icono';
 import Encabezado from '../Encabezado';
-import { ConexionesTablero, Buscando } from '../Conexion';
+import { ConexionTablero, Buscando } from '../Conexion';
 import Tablero from './Tablero';
 import { AYUDA } from '@/lib/ayudas';
 import { estadosRespuesta } from '@/lib/alertas';
@@ -56,8 +56,11 @@ export default async function Ventas({ searchParams }) {
       >
         Contactos de todas las líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
       </Encabezado>
-      <Suspense fallback={<Buscando />}><ConexionesTablero embudos={embudos} esAdmin={user.rol === 'admin'} /></Suspense>
-      <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} embudos={embudos} />
+      <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} embudos={embudos}>
+        <Suspense key={filtros.linea || ''} fallback={filtros.linea ? <Buscando /> : null}>
+          <ConexionTablero embudos={embudos} linea={filtros.linea} esAdmin={user.rol === 'admin'} />
+        </Suspense>
+      </Tablero>
 
       <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>
         En rojo: sin movimiento hace más de {QUIETO_HORAS / 24} días.{' '}

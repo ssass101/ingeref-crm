@@ -24,7 +24,7 @@ const fmtCorto = (iso) => {
 // Tablero por etapas. En la compu se arrastra; en el celular (o con teclado) se usa el
 // selector "Mover a" de cada tarjeta. El cambio se ve al instante y se confirma con el servidor;
 // si falla, la tarjeta vuelve a su lugar y se muestra el error.
-export default function Tablero({ etapas, tarjetas, filtros, usuarios, embudos }) {
+export default function Tablero({ etapas, tarjetas, filtros, usuarios, embudos, children }) {
   const router = useRouter();
   const [items, setItems] = useState(tarjetas);
   const [arrastrando, setArrastrando] = useState(null);
@@ -71,6 +71,7 @@ export default function Tablero({ etapas, tarjetas, filtros, usuarios, embudos }
           />
         </div>
       </Filtros>
+      {children}
       {error && <p className="msg-error" role="alert">{error}</p>}
       <div className="kanban" aria-label="Embudo de ventas">
         {etapas.map((e) => {
