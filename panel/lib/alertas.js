@@ -79,7 +79,7 @@ export async function estadosRespuesta(leadIds = null) {
                        WHERE p.account_id = l.account_id AND p.conversation_id = l.conversation_id
                          AND p.hasta > now()) AS pausada
          FROM hestia.leads l
-        WHERE l.origen <> 'manual' AND ($1::int[] IS NULL OR l.id = ANY ($1::int[]))
+        WHERE l.origen <> 'manual' AND l.vigente AND ($1::int[] IS NULL OR l.id = ANY ($1::int[]))
           -- Charlas que el agente corto (insulto / no es cliente): no esperan contacto.
           AND NOT EXISTS (SELECT 1 FROM hestia.conversacion_pausa pc
                            WHERE pc.account_id = l.account_id AND pc.conversation_id = l.conversation_id
@@ -148,8 +148,9 @@ async function activoDesde() {
 
 async function datosLead(leadId) {
   const [l] = await q(
-    `SELECT l.id, l.nombre, l.telefono, l.empresa, l.etapa, l.linea, l.origen, l.account_id, l.conversation_id
-       FROM hestia.leads l WHERE l.id = $1`, [leadId]);
+    `SELECT l.id, l.nombre, l.telefono, l.empresa, l.etapa, l.linea, l.origen, l.account_id, l.conversation_id,
+            e.nombre AS linea_nombre
+       FROM hestia.leads l LEFT JOIN hestia.embudos e ON e.id = l.linea WHERE l.id = $1`, [leadId]);
   if (!l) return null;
   const msgs = await q(
     `SELECT ts, direccion, texto, usuario_id FROM hestia.mensajes
@@ -225,7 +226,7 @@ export async function revisarAlertas(ahora = new Date()) {
          JOIN LATERAL (SELECT date_trunc('milliseconds', e.ts) AS ts FROM hestia.lead_eventos e
                         WHERE e.lead_id = l.id AND e.tipo = 'etapa' AND e.a = 'calificado'
                         ORDER BY e.ts DESC LIMIT 1) ev ON true
-        WHERE l.origen <> 'manual' AND l.etapa = 'calificado' AND ev.ts >= $1::timestamptz
+        WHERE l.origen <> 'manual' AND l.vigente AND l.etapa = 'calificado' AND ev.ts >= $1::timestamptz
           AND NOT EXISTS (SELECT 1 FROM hestia.lead_alertas a WHERE a.lead_id = l.id AND a.tipo = 'calificado')
         LIMIT 50`,
       [desdeGlobal]
@@ -241,7 +242,7 @@ export async function revisarAlertas(ahora = new Date()) {
 
     // 2) Esperando contacto hace 15 min de horario laboral: recordatorio (uno por espera).
     const filas = await q(
-      `SELECT id FROM hestia.leads WHERE origen <> 'manual' AND etapa NOT IN ('ganado', 'perdido')
+      `SELECT id FROM hestia.leads WHERE origen <> 'manual' AND vigente AND etapa NOT IN ('ganado', 'perdido')
           AND actualizado_en >= $1::timestamptz - interval '7 days'`,
       [desdeGlobal]
     );
@@ -296,7 +297,7 @@ export function mailAlerta({ lead, alerta }) {
   const intro = calif
     ? 'El agente lo calificó y está esperando que alguien del equipo lo contacte.'
     : `Pasaron ${SIN_RESPUESTA_MIN} minutos y nadie lo contactó todavía.`;
-  const linea = { hvac: 'CLIMATIZACIÓN', co2: 'REFRIGERACIÓN CO2', hogar: 'INSTALACIÓN HOGAR' }[lead.linea] || 'SIN LÍNEA';
+  const linea = (lead.linea_nombre || 'Sin línea').toUpperCase();
   const esIg = lead.origen === 'instagram';
   const html =
     `<div style="font-family:Arial,Helvetica,sans-serif;color:#1a1d23;max-width:520px;margin:0 auto">` +

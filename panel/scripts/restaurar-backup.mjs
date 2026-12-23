@@ -75,6 +75,10 @@ if (resto.includes('--cargar')) {
     if (sec?.s) await cx.query(`SELECT setval($1, coalesce((SELECT max(id) FROM ${esquema}."${tabla}"), 1))`, [sec.s]);
     console.log(`  cargadas ${n} filas en ${esquema}.${tabla}`);
   };
+  // En una base recién creada, la configuración de fábrica no tiene que tapar la de la copia.
+  if ((await cx.query('SELECT 1 FROM hestia.leads LIMIT 1')).rowCount === 0) {
+    for (const t of ['campos_embudo', 'embudos', 'campos', 'perfiles']) if (copia.hestia[t]?.length) await cx.query(`DELETE FROM hestia."${t}"`);
+  }
   for (const [t, filas] of Object.entries(copia.hestia)) await cargar('hestia', t, filas);
   if (resto.includes('--n8n')) for (const [t, filas] of Object.entries(copia.n8n)) if (filas) await cargar('public', t, filas);
   await cx.query('COMMIT');

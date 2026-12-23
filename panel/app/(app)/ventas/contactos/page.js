@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, ETAPA_LABEL, listarContactos, campanasConLeads, resumenPorCampana } from '@/lib/leads';
 import { fmtFecha } from '@/lib/format';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { listarEmbudos, nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
 import Icono from '../../../Icono';
@@ -20,12 +20,16 @@ function origenDe(c) {
   return '—';
 }
 
-// Lista de contactos: una fila por persona (las charlas del mismo teléfono se juntan).
+// Lista de contactos: una fila por persona (las oportunidades del mismo contacto o teléfono se juntan).
 export default async function Contactos({ searchParams }) {
   await requireEquipo();
   const sp = await searchParams;
-  const filtros = { q: sp.q || '', etapa: sp.etapa || '', origen: sp.origen || '', campana: sp.campana || '', linea: sp.linea || '' };
-  const [contactos, campanas, resumen] = await Promise.all([listarContactos(filtros), campanasConLeads(), resumenPorCampana()]);
+  const filtros = { q: sp.q || '', etapa: sp.etapa || '', origen: sp.origen || '', campana: sp.campana || '', linea: sp.linea || '', dato: sp.dato || '' };
+  const [contactos, campanas, resumen, embudos, nombres, campos] = await Promise.all([
+    listarContactos(filtros), campanasConLeads(), resumenPorCampana(), listarEmbudos(), nombresDeEmbudos(), camposEnUso(),
+  ]);
+  const listas = campos.filter((c) => c.tipo === 'lista');
+  const usa = (clave) => campos.some((c) => c.clave === clave);
   const est = contactos.length ? await estadosRespuesta(contactos.map((c) => c.id)) : {};
   const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v)).toString();
 
@@ -34,7 +38,7 @@ export default async function Contactos({ searchParams }) {
       <div className="spread">
         <div>
           <h1>Contactos</h1>
-          <p className="sub">Todas las personas que escribieron o cargaste a mano. Si alguien escribió más de una vez, aparece una sola vez.</p>
+          <p className="sub">Todas las personas que escribieron o cargaste a mano. Cada una aparece una sola vez, aunque tenga más de una oportunidad.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <a href={`/api/ventas/contactos${qs ? `?${qs}` : ''}`} className="btn small" data-ayuda={AYUDA.exportar}><Icono nombre="descargar" size={14} />Exportar CSV</a>
@@ -50,8 +54,18 @@ export default async function Contactos({ searchParams }) {
         </select>
         <select name="linea" defaultValue={filtros.linea} aria-label="Línea">
           <option value="">Todas las líneas</option>
-          {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}
+          {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
+        {listas.length > 0 && (
+          <select name="dato" defaultValue={filtros.dato} aria-label="Dato">
+            <option value="">Todos los datos</option>
+            {listas.map((c) => (
+              <optgroup key={c.clave} label={c.nombre}>
+                {c.opciones.map((o) => <option key={o} value={`${c.clave}:${o}`}>{o}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        )}
         <select name="origen" defaultValue={filtros.origen} aria-label="Origen">
           {ORIGENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
@@ -69,7 +83,7 @@ export default async function Contactos({ searchParams }) {
         <table>
           <thead>
             <tr>
-              <th>Nombre</th><th>Teléfono</th><th>Empresa</th><th>Zona</th><th>Línea</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></th><th>Tareas</th>
+              <th>Nombre</th><th>Teléfono</th>{usa('empresa') && <th>Empresa</th>}{usa('zona') && <th>Zona</th>}<th>Línea</th><th>Etapa</th><th>Origen</th><th>Último mensaje</th><th>Respuesta<Ayuda tema="la columna Respuesta" texto={AYUDA.semaforo} /></th><th>Tareas</th>
             </tr>
           </thead>
           <tbody>
@@ -80,12 +94,12 @@ export default async function Contactos({ searchParams }) {
               <tr key={c.id}>
                 <td>
                   <Link href={`/ventas/bandeja?lead=${c.id}`}>{c.nombre || 'Sin nombre'}</Link>
-                  {c.charlas > 1 && <span className="nota-meta"> · {c.charlas} charlas</span>}
+                  {c.oportunidades > 1 && <span className="nota-meta"> · {c.oportunidades} oportunidades</span>}
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>{c.telefono || '—'}</td>
-                <td>{c.empresa || '—'}</td>
-                <td>{c.ciudad || '—'}</td>
-                <td>{LINEA_LABEL[c.linea] || '—'}</td>
+                {usa('empresa') && <td>{c.empresa || '—'}</td>}
+                {usa('zona') && <td>{c.ciudad || '—'}</td>}
+                <td>{nombres[c.linea] || '—'}</td>
                 <td><span className="badge" data-ayuda={AYUDA_ETAPA[c.etapa]}>{ETAPA_LABEL[c.etapa] || c.etapa}</span></td>
                 <td title={[c.conjunto && `Conjunto: ${c.conjunto}`, c.anuncio && `Anuncio: ${c.anuncio}`].filter(Boolean).join('\n') || undefined}>{origenDe(c)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtFecha(c.ultimo_contacto)}</td>
@@ -125,7 +139,7 @@ export default async function Contactos({ searchParams }) {
             </table>
           </div>
           <p className="sub" style={{ fontSize: 12, marginTop: 8 }}>
-            Cuenta un lead como Calificado, Visita, etc. si llegó a esa etapa aunque después haya avanzado o se haya perdido. Cada charla es un lead.
+            Cuenta un lead como Calificado, Visita, etc. si llegó a esa etapa aunque después haya avanzado o se haya perdido. Cada oportunidad es un lead.
           </p>
         </>
       )}

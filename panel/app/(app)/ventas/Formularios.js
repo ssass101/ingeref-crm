@@ -1,17 +1,16 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { moverEtapaForm, agregarNota, guardarDatosLead, crearLeadManual, crearTarea, completarTarea, asignarLead } from '@/lib/leads-actions';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { moverEtapaForm, agregarNota, crearTarea, completarTarea, asignarLead } from '@/lib/leads-actions';
 import { useTransition } from 'react';
 
-function Estado({ estado }) {
+export function Estado({ estado }) {
   if (estado?.error) return <p className="msg-error" style={{ fontSize: 13, margin: 0 }}>{estado.error}</p>;
   if (estado?.ok) return <p className="msg-ok" style={{ fontSize: 13, margin: 0 }}>{estado.ok}</p>;
   return null;
 }
 
-export function FormEtapa({ leadId, etapa, motivo, etapas }) {
+export function FormEtapa({ leadId, etapa, motivo, etapas, montoConfirmado }) {
   const [estado, accion, pendiente] = useActionState(moverEtapaForm, null);
   const [elegida, setElegida] = useState(etapa);
   useEffect(() => setElegida(etapa), [etapa]);
@@ -23,6 +22,9 @@ export function FormEtapa({ leadId, etapa, motivo, etapas }) {
       </select>
       {elegida === 'perdido' && (
         <input name="motivo" defaultValue={motivo} placeholder="Motivo (opcional)" maxLength={200} aria-label="Motivo" />
+      )}
+      {elegida === 'ganado' && etapa !== 'ganado' && !montoConfirmado && (
+        <p className="nota-meta" style={{ margin: 0 }}>Antes, cargá o confirmá el monto en Datos: el que leyó la IA es una estimación y no se informa a Meta como venta.</p>
       )}
       <button className="small primary" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Guardar'}</button>
       <Estado estado={estado} />
@@ -44,28 +46,6 @@ export function FormNota({ leadId }) {
   );
 }
 
-function CamposDatos({ d = {} }) {
-  return (
-    <>
-      <label>Línea
-        <select name="linea" defaultValue={d.linea || ''}>
-          <option value="">Sin definir</option>
-          {LINEAS.map((l) => <option key={l} value={l}>{LINEA_LABEL[l]}</option>)}
-        </select>
-      </label>
-      <label>Nombre<input name="nombre" defaultValue={d.nombre} maxLength={120} /></label>
-      <label>Teléfono<input name="telefono" defaultValue={d.telefono} maxLength={40} /></label>
-      <label>Email<input name="email" type="email" defaultValue={d.email} maxLength={160} /></label>
-      <label>Empresa<input name="empresa" defaultValue={d.empresa} maxLength={120} /></label>
-      <label>Cargo<input name="cargo" defaultValue={d.cargo} maxLength={120} /></label>
-      <label>Rubro o segmento<input name="segmento" defaultValue={d.segmento} maxLength={80} placeholder="Hotel, supermercado, vivienda…" /></label>
-      <label>Zona<input name="ciudad" defaultValue={d.ciudad} maxLength={120} /></label>
-      <label>Dirección<input name="direccion" defaultValue={d.direccion} maxLength={200} /></label>
-      <label>Monto (ARS)<input name="monto" inputMode="decimal" defaultValue={d.monto} placeholder="Para Ganado" /></label>
-    </>
-  );
-}
-
 export function FormAsignar({ leadId, asignado, usuarios }) {
   const [estado, accion, pendiente] = useActionState(asignarLead, null);
   return (
@@ -76,34 +56,6 @@ export function FormAsignar({ leadId, asignado, usuarios }) {
         {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
       </select>
       <button className="small" disabled={pendiente}>{pendiente ? '…' : 'Asignar'}</button>
-      <Estado estado={estado} />
-    </form>
-  );
-}
-
-export function FormDatos({ lead }) {
-  const [estado, accion, pendiente] = useActionState(guardarDatosLead, null);
-  return (
-    <form action={accion} className="form-mini">
-      <input type="hidden" name="lead_id" value={lead.id} />
-      <CamposDatos d={lead} />
-      <button className="small" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Guardar datos'}</button>
-      <Estado estado={estado} />
-    </form>
-  );
-}
-
-export function FormNuevoLead({ etapas }) {
-  const [estado, accion, pendiente] = useActionState(crearLeadManual, null);
-  return (
-    <form action={accion} className="card form-mini" style={{ maxWidth: 520 }}>
-      <CamposDatos />
-      <label>Etapa
-        <select name="etapa" defaultValue="nuevo">
-          {etapas.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-        </select>
-      </label>
-      <button className="primary" disabled={pendiente}>{pendiente ? 'Creando…' : 'Crear lead'}</button>
       <Estado estado={estado} />
     </form>
   );

@@ -53,6 +53,11 @@ export async function migrarCapiVentas(qq = q) {
   // Schedule; Ganado suma Purchase. Los leads cargados a mano no tienen charla: no van a Meta.
   await qq(`CREATE OR REPLACE FUNCTION hestia.leads_capi_cola() RETURNS trigger
     LANGUAGE plpgsql AS $fn$
+    DECLARE
+      -- La segunda oportunidad de una misma charla es otra conversion: lleva su propio id.
+      v_ref text := NEW.conversation_id || CASE WHEN EXISTS (
+        SELECT 1 FROM hestia.leads o WHERE o.account_id = NEW.account_id AND o.conversation_id = NEW.conversation_id
+                                       AND o.id < NEW.id) THEN '-' || NEW.id ELSE '' END;
     BEGIN
       IF NEW.origen = 'manual' THEN
         RETURN NEW;
@@ -62,17 +67,17 @@ export async function migrarCapiVentas(qq = q) {
       END IF;
       IF NEW.etapa IN ('calificado', 'visita', 'presupuesto', 'ganado') THEN
         INSERT INTO hestia.lead_capi (lead_id, evento, event_id)
-        VALUES (NEW.id, 'QualifiedLead', NEW.conversation_id || '-QualifiedLead')
+        VALUES (NEW.id, 'QualifiedLead', v_ref || '-QualifiedLead')
         ON CONFLICT (event_id) DO NOTHING;
       END IF;
       IF NEW.etapa IN ('visita', 'presupuesto', 'ganado') THEN
         INSERT INTO hestia.lead_capi (lead_id, evento, event_id)
-        VALUES (NEW.id, 'Schedule', NEW.conversation_id || '-Schedule')
+        VALUES (NEW.id, 'Schedule', v_ref || '-Schedule')
         ON CONFLICT (event_id) DO NOTHING;
       END IF;
       IF NEW.etapa = 'ganado' THEN
         INSERT INTO hestia.lead_capi (lead_id, evento, event_id)
-        VALUES (NEW.id, 'Purchase', NEW.conversation_id || '-Purchase')
+        VALUES (NEW.id, 'Purchase', v_ref || '-Purchase')
         ON CONFLICT (event_id) DO NOTHING;
       END IF;
       RETURN NEW;
@@ -107,7 +112,7 @@ function armar(fila) {
     ev.user_data = { instagram_business_account_id: fila.account_id, ig_sid: fila.conversation_id };
   }
   if (fila.evento === 'Purchase') {
-    ev.custom_data = { currency: 'ARS', value: Number(fila.monto) || 0 };
+    ev.custom_data = { currency: 'ARS', value: fila.monto_confirmado ? Number(fila.monto) || 0 : 0 };
   }
   return { dataset: fila.capi_dataset_id, evento: ev };
 }
@@ -142,6 +147,8 @@ export async function enviarPendientes() {
   for (const { id } of filas) {
     const [fila] = await q(
       `SELECT c.*, l.account_id, l.conversation_id, l.telefono, l.monto,
+              -- Un monto que solo leyo la IA es una estimacion: no se informa como venta.
+              coalesce(l.fuentes->'monto'->>'por', '') = 'equipo' AS monto_confirmado,
               cu.canal, cu.waba_id, cu.page_id, cu.capi_dataset_id, co.ctwa_clid
          FROM hestia.lead_capi c
          JOIN hestia.leads l ON l.id = c.lead_id

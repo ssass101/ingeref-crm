@@ -15,13 +15,29 @@ No comparte base, servidores ni configuración con Hestia.
 | Mensajería | Zernio | Graph API de Meta directo (WhatsApp Cloud API + Instagram) |
 | Usuarios | admin / cliente (inmobiliaria) | `admin` (agencia, Canvas) / `equipo` (Ingeref) |
 | Embudo | Nuevo, Calificado, Demo, Prueba, Cliente, Perdido | Nuevo, Calificado, Visita o reunión, Presupuesto enviado, Ganado, Perdido |
-| Lead | inmobiliaria, asesores, Tokko | línea (hvac, co2, hogar), segmento, cargo, email, dirección, monto, asignado, ficha técnica (JSON) |
+| Lead | inmobiliaria, asesores, Tokko | contacto, empresa y oportunidad por separado; los datos se eligen por embudo (ver abajo) |
 | Avisos por mail | un destinatario | cada usuario elige de qué líneas recibe |
 | CAPI | vía Zernio | directo: QualifiedLead, Schedule (visita), Purchase (ganado) |
 | Fuera | — | landing, registro, Mercado Pago, demo, onboarding, Tokko, ingreso con Google, multi-cliente |
 
 El esquema de Postgres se sigue llamando `hestia` a propósito: todas las consultas heredadas
 lo usan y esta es una base aparte.
+
+## Embudos y datos
+
+Cada línea de negocio es una fila de `hestia.embudos` y elige qué datos usa. Se administra en
+**Administración > Embudos y datos** (solo la agencia), sin tocar código: prender o apagar datos,
+crear campos propios y sumar embudos. Las etapas son las mismas para todos.
+
+- `hestia.contactos` (la persona), `hestia.empresas` (opcional, con varios contactos) y
+  `hestia.leads` (la oportunidad: una fila por pedido, con su etapa). Las columnas de `leads` con
+  datos del contacto son un reflejo: se escribe siempre con `hestia.dato_poner(...)`.
+- Cada dato guarda de dónde salió. Lo que carga, corrige o confirma el equipo no lo pisa la IA.
+- `panel/lib/extractor.js` lee cada minuto las charlas con mensajes nuevos y completa lo que
+  falta. Cada dato necesita la frase textual que lo respalda; si no está en la charla, se descarta.
+- El monto que leyó la IA es una estimación: a Meta se informa solo si lo cargó o confirmó el equipo.
+- Un embudo con agente nuevo crea su fila en `hestia.perfiles`. Para que conteste falta cargar su
+  número en `hestia.cuentas` con ese `perfil`.
 
 ## Variables de entorno (panel)
 
@@ -34,6 +50,8 @@ lo usan y esta es una base aparte.
 | `APP_URL` | `https://crm.<dominio de Ingeref>` (links de los mails). |
 | `META_TOKEN` | Token de usuario del sistema del BM de Canvas con los activos de Ingeref. Permisos: `whatsapp_business_messaging`, `whatsapp_business_management`, `whatsapp_business_manage_events`, `pages_messaging`, `instagram_manage_messages`, `instagram_manage_events`, `ads_read`. |
 | `META_GRAPH_VERSION` | Opcional (por defecto `v24.0`). |
+| `ANTHROPIC_API_KEY` | La misma clave de Claude que usa n8n. La usa la lectura de charlas; sin ella queda apagada. |
+| `EXTRACTOR_MODEL`, `EXTRACTOR=off` | Opcionales: modelo de la lectura de charlas (por defecto `claude-haiku-5-5`) y apagarla. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Avisos al equipo, desde el subdominio del CRM verificado en Resend. |
 | `VENTAS_ALERTAS_MAIL` | Respaldo si ningún usuario marcó líneas de aviso. |
 | `BACKUP_EMAIL`, `BACKUP_KEY` | Copia cifrada cada 48 h por mail. |
@@ -69,7 +87,7 @@ separado, cada número tiene que estar en su propia WABA (dentro del mismo BM).
 - **alerta-de-errores.json**: aviso por mail cuando falla un workflow (configurarlo como
   "Error workflow" de los otros dos).
 
-Qué agente responde: cada número de WhatsApp tiene su perfil en `hestia.cuentas` (b2b o b2c).
+Qué agente responde: cada número de WhatsApp tiene su perfil en `hestia.cuentas` (b2b, b2c o el de un embudo creado en el panel).
 Instagram es una sola bandeja: mientras el lead no tiene línea, el agente clasifica por contenido
 (CO2 y refrigeración van a empresas sin preguntar; solo pregunta en el caso gris); con la línea
 definida, atiende el prompt que corresponde. Los prompts se editan en `hestia.perfiles`

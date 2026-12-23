@@ -20,6 +20,7 @@ ADMIN_EMAIL=<mail del admin de Canvas>
 ADMIN_PASSWORD=<clave inicial, se cambia al entrar>
 APP_URL=https://crm.<dominio>
 META_TOKEN=<token de usuario del sistema del BM>
+ANTHROPIC_API_KEY=<clave de Claude, la misma de n8n; completa los datos leyendo las charlas>
 RESEND_API_KEY=<clave de Resend>
 MAIL_FROM=Ingeref CRM <avisos@canvasde.com>
 VENTAS_ALERTAS_MAIL=<mail que recibe avisos si nadie tiene líneas asignadas>

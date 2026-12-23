@@ -1,0 +1,74 @@
+import { q } from './db';
+import { FIJOS } from './campos';
+
+// Embudos (líneas de negocio) y los datos que usa cada uno. Se administran en
+// Administración > Embudos; acá solo se leen.
+
+export async function listarEmbudos({ inactivos = false } = {}) {
+  return q(
+    `SELECT e.id, e.nombre, e.descripcion, e.perfil, e.activo, p.nombre AS agente
+       FROM hestia.embudos e LEFT JOIN hestia.perfiles p ON p.perfil = e.perfil
+      WHERE e.activo OR $1 ORDER BY e.creado_en, e.id`,
+    [inactivos]
+  );
+}
+
+// { id: nombre }, con los inactivos: puede haber contactos viejos en ellos.
+export async function nombresDeEmbudos() {
+  return Object.fromEntries((await listarEmbudos({ inactivos: true })).map((e) => [e.id, e.nombre]));
+}
+
+const COLS = 'c.clave, c.nombre, c.ambito, c.tipo, c.opciones, c.instruccion, c.fijo, c.propio';
+
+// Todos los campos que existen, con el modo de cada uno en un embudo.
+export async function camposConModo(embudo) {
+  return q(
+    `SELECT ${COLS}, coalesce(ce.modo, 'apagado') AS modo
+       FROM hestia.campos c LEFT JOIN hestia.campos_embudo ce ON ce.clave = c.clave AND ce.embudo = $1
+      ORDER BY c.orden, c.creado_en, c.clave`,
+    [embudo]
+  );
+}
+
+// Campos prendidos de cada embudo activo, para el alta a mano: { hvac: [...], ... }. La clave
+// '' es para cuando todavía no se eligió: solo los fijos.
+export async function camposPorEmbudo() {
+  const filas = await q(
+    `SELECT ce.embudo, ${COLS}, ce.modo
+       FROM hestia.campos_embudo ce JOIN hestia.campos c ON c.clave = ce.clave JOIN hestia.embudos e ON e.id = ce.embudo
+      WHERE ce.modo <> 'apagado' AND e.activo ORDER BY c.orden, c.creado_en, c.clave`
+  );
+  const mapa = {};
+  for (const { embudo, ...c } of filas) (mapa[embudo] ??= []).push(c);
+  const alguno = Object.values(mapa)[0] || [];
+  mapa[''] = alguno.filter((c) => FIJOS.includes(c.clave));
+  return mapa;
+}
+
+// Los datos de una oportunidad (con los de su contacto y su empresa), solo los prendidos en su
+// embudo, con su valor y de dónde salió.
+export async function datosDeLead(leadId) {
+  return q(
+    `SELECT ${COLS}, a.modo,
+            CASE c.ambito WHEN 'contacto' THEN ct.datos WHEN 'empresa' THEN e.datos ELSE l.datos END ->> c.clave AS valor,
+            CASE WHEN c.ambito = 'contacto' OR c.clave = 'empresa' THEN ct.fuentes
+                 WHEN c.ambito = 'empresa' THEN e.fuentes ELSE l.fuentes END -> c.clave AS fuente
+       FROM hestia.leads l
+       JOIN hestia.contactos ct ON ct.id = l.contacto_id
+       LEFT JOIN hestia.empresas e ON e.id = ct.empresa_id
+       CROSS JOIN LATERAL hestia.lead_campos(l.id) a
+       JOIN hestia.campos c ON c.clave = a.clave
+      WHERE l.id = $1 ORDER BY c.orden, c.creado_en, c.clave`,
+    [leadId]
+  );
+}
+
+// Campos prendidos en al menos un embudo: columnas del CSV y filtros de Contactos.
+export async function camposEnUso() {
+  return q(
+    `SELECT ${COLS} FROM hestia.campos c
+      WHERE EXISTS (SELECT 1 FROM hestia.campos_embudo ce JOIN hestia.embudos e ON e.id = ce.embudo
+                     WHERE ce.clave = c.clave AND ce.modo <> 'apagado' AND e.activo)
+      ORDER BY c.orden, c.creado_en, c.clave`
+  );
+}

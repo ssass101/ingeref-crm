@@ -2,11 +2,12 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { q } from '@/lib/db';
-import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasCharlas, usuariosAsignables } from '@/lib/leads';
-import { LINEAS, LINEA_LABEL } from '@/lib/lineas';
+import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables } from '@/lib/leads';
+import { listarEmbudos, nombresDeEmbudos, datosDeLead } from '@/lib/embudos';
 import { mensajeriaConfigurada } from '@/lib/mensajeria';
 import { fmtFecha } from '@/lib/format';
-import { FormEtapa, FormDatos, FormNota, FormTarea, ListaTareas, FormAsignar } from '../Formularios';
+import { FormEtapa, FormNota, FormTarea, ListaTareas, FormAsignar } from '../Formularios';
+import { FichaDatos, FormOportunidad } from '../Datos';
 import Filtros from '../Filtros';
 import Icono from '../../../Icono';
 import Ayuda from '../../Ayuda';
@@ -18,14 +19,14 @@ import { capiDe, capiVentasActivo, EVENTO_LABEL } from '@/lib/capi-ventas';
 
 export const dynamic = 'force-dynamic';
 
-function textoEvento(e) {
+function textoEvento(e, nombres) {
   if (e.tipo === 'alta') return `Entró como ${ETAPA_LABEL[e.a] || e.a}${e.detalle ? ` (${e.detalle})` : ''}`;
   if (e.tipo === 'etapa') {
     const base = `${ETAPA_LABEL[e.de] || e.de || '—'} → ${ETAPA_LABEL[e.a] || e.a}`;
     return e.detalle ? `${base} (${e.detalle})` : base;
   }
   if (e.tipo === 'nota') return 'Nota agregada';
-  if (e.tipo === 'linea') return `Línea: ${LINEA_LABEL[e.a] || e.a}`;
+  if (e.tipo === 'linea') return `Línea: ${nombres[e.a] || e.a || 'sin definir'}`;
   return e.detalle || e.tipo;
 }
 
@@ -56,7 +57,7 @@ function Meta({ lead, capi }) {
         ))}
       </dl>
       {capi.eventos.length === 0 && (
-        <p className="nota-meta" style={{ margin: '6px 0 0' }}>Al pasar a Calificado se le avisa a Meta; a Visita o reunión, también; a Ganado, con el monto cargado.</p>
+        <p className="nota-meta" style={{ margin: '6px 0 0' }}>Al pasar a Calificado se le avisa a Meta; a Visita o reunión, también; a Ganado, con el monto cargado o confirmado por el equipo.</p>
       )}
       {!capiVentasActivo() && (
         <p className="nota-meta" style={{ margin: '6px 0 0' }}>El envío a Meta está apagado (falta META_TOKEN o CAPI_VENTAS=off).</p>
@@ -127,7 +128,8 @@ export default async function BandejaPage({ searchParams }) {
   const user = await requireEquipo();
   const sp = await searchParams;
   const filtros = {};
-  if (LINEAS.includes(sp?.linea)) filtros.linea = sp.linea;
+  const [embudos, nombres] = await Promise.all([listarEmbudos(), nombresDeEmbudos()]);
+  if (nombres[sp?.linea]) filtros.linea = sp.linea;
   if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
   const [filas, usuarios] = await Promise.all([
     listarBandeja({ ...filtros, userId: user.id }),
@@ -139,14 +141,17 @@ export default async function BandejaPage({ searchParams }) {
   const lead = pedido ? await leadDe(pedido) : null;
   const conChat = lead && lead.origen !== 'manual';
 
-  let mensajes = [], estado = null, notas = [], eventos = [], tareas = [], otras = [], capi = { eventos: [], conClid: false };
+  let mensajes = [], estado = null, notas = [], eventos = [], tareas = [], otras = [], datos = [], colegas = [], capi = { eventos: [], conClid: false };
   if (lead) {
     if (conChat) {
       await q('UPDATE hestia.leads SET leido_hasta = now() WHERE id = $1', [lead.id]);
       [mensajes, estado, capi] = await Promise.all([chatDe(lead), estadoCharla(lead), capiDe(lead)]);
     }
-    [notas, eventos, tareas, otras] = await Promise.all([notasDe(lead.id), eventosDe(lead.id), tareasDe(lead.id), otrasCharlas(lead)]);
+    [notas, eventos, tareas, otras, datos, colegas] = await Promise.all([
+      notasDe(lead.id), eventosDe(lead.id), tareasDe(lead.id), otrasOportunidades(lead), datosDeLead(lead.id), colegasDe(lead),
+    ]);
   }
+  const dato = (clave) => datos.find((d) => d.clave === clave)?.valor;
   const nombre = lead ? lead.nombre || lead.telefono || 'Sin nombre' : '';
 
   return (
@@ -159,7 +164,7 @@ export default async function BandejaPage({ searchParams }) {
           </p>
         </div>
       </div>
-      <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} />
+      <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} embudos={embudos} />
 
       <div className="bandeja">
         <Bandeja
@@ -170,7 +175,7 @@ export default async function BandejaPage({ searchParams }) {
           mensajesIniciales={mensajes}
           estadoInicial={estado}
           etapaLabels={ETAPA_LABEL}
-          lineaLabels={LINEA_LABEL}
+          lineaLabels={nombres}
           filtros={filtros}
           configurada={mensajeriaConfigurada()}
           manual={Boolean(lead && !conChat)}
@@ -181,29 +186,43 @@ export default async function BandejaPage({ searchParams }) {
             <div className="card d-sec">
               <div className="d-tit">{nombre}</div>
               <p className="sub" style={{ margin: '0 0 8px', fontSize: 13 }}>
-                {[lead.empresa, lead.cargo, lead.telefono].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
+                {[dato('empresa'), dato('cargo'), lead.telefono].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
               </p>
               <p className="nota-meta" style={{ margin: '0 0 8px' }}>
                 {lead.canal === 'instagram' ? 'Instagram' : lead.origen === 'manual' ? 'Cargado a mano' : 'WhatsApp'}
-                {lead.perfil ? ` · agente ${lead.perfil.toUpperCase()}` : ''}
-                {' · '}{lead.linea ? LINEA_LABEL[lead.linea] : 'Línea sin definir'}
+                {' · '}{lead.linea ? nombres[lead.linea] : 'Línea sin definir'}
               </p>
               <div className="d-tit" style={{ fontSize: 13 }}>Asignado a<Ayuda tema="la asignación" texto={AYUDA.asignado} /></div>
               <FormAsignar key={`a-${lead.id}-${lead.asignado_a || 0}`} leadId={lead.id} asignado={lead.asignado_a} usuarios={usuarios} />
               <div className="d-tit" style={{ fontSize: 13 }}>Etapa<Ayuda tema="la etapa" texto={`${ETAPA_LABEL[lead.etapa]}: ${AYUDA_ETAPA[lead.etapa]} ${AYUDA.etapa}`} /></div>
-              <FormEtapa leadId={lead.id} etapa={lead.etapa} motivo={lead.motivo_perdida || ''} etapas={ETAPAS} />
+              <FormEtapa leadId={lead.id} etapa={lead.etapa} motivo={lead.motivo_perdida || ''} etapas={ETAPAS} montoConfirmado={datos.find((d) => d.clave === 'monto')?.fuente?.por === 'equipo'} />
               <p className="nota-meta" style={{ margin: '6px 0 0' }}>
                 Desde {fmtFecha(lead.etapa_desde)}
                 {lead.origen_tipo ? ` · ${lead.origen_tipo === 'ad' ? 'Anuncio' : 'Orgánico'}` : ''}
               </p>
-              {otras.length > 0 && (
-                <p className="nota-meta" style={{ margin: '6px 0 0' }}>
-                  También escribió en {otras.length === 1 ? 'otra charla' : `${otras.length} charlas más`}:{' '}
-                  {otras.map((o, i) => (
-                    <span key={o.id}>{i ? ', ' : ''}<Link href={`/ventas/bandeja?lead=${o.id}`}>{fmtFecha(o.creado_en).slice(0, 8)} ({ETAPA_LABEL[o.etapa] || o.etapa})</Link></span>
-                  ))}
-                </p>
+              {!lead.vigente && (
+                <p className="nota-meta" style={{ margin: '6px 0 0' }}>Es una oportunidad anterior de esta charla: los mensajes nuevos cuentan para la más reciente.</p>
               )}
+            </div>
+
+            <div className="card d-sec">
+              <div className="d-tit"><Icono nombre="datos" size={13} />Datos<Ayuda tema="la sección Datos" texto={AYUDA.datos} /></div>
+              <FichaDatos key={lead.id} leadId={lead.id} linea={lead.linea} campos={datos} embudos={embudos} colegas={colegas} />
+            </div>
+
+            <div className="card d-sec">
+              <div className="d-tit"><Icono nombre="oportunidad" size={13} />Otras oportunidades<Ayuda tema="las otras oportunidades" texto={AYUDA.oportunidades} /></div>
+              {otras.length > 0 && (
+                <ul className="historial">
+                  {otras.map((o) => (
+                    <li key={o.id}>
+                      <Link href={`/ventas/bandeja?lead=${o.id}`}>{o.necesidad || nombres[o.linea] || 'Sin detalle'}</Link>
+                      <span className="nota-meta">{[nombres[o.linea], ETAPA_LABEL[o.etapa] || o.etapa, fmtFecha(o.creado_en).slice(0, 8)].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <FormOportunidad key={lead.id} leadId={lead.id} embudos={embudos} />
             </div>
 
             <FichaTecnica ficha={lead.ficha} />
@@ -233,28 +252,11 @@ export default async function BandejaPage({ searchParams }) {
             </div>
 
             <details className="card d-sec">
-              <summary className="d-tit"><Icono nombre="datos" size={13} />Datos<Ayuda tema="la sección Datos" texto={AYUDA.datos} /></summary>
-              <FormDatos lead={{
-                id: lead.id,
-                nombre: lead.nombre || '',
-                telefono: lead.telefono || '',
-                email: lead.email || '',
-                empresa: lead.empresa || '',
-                cargo: lead.cargo || '',
-                segmento: lead.segmento || '',
-                ciudad: lead.ciudad || '',
-                direccion: lead.direccion || '',
-                linea: lead.linea || '',
-                monto: lead.monto ?? '',
-              }} />
-            </details>
-
-            <details className="card d-sec">
               <summary className="d-tit"><Icono nombre="historial" size={13} />Historial<Ayuda tema="el historial" texto={AYUDA.historial} /></summary>
               <ul className="historial">
                 {eventos.map((e) => (
                   <li key={e.id}>
-                    <span>{textoEvento(e)}</span>
+                    <span>{textoEvento(e, nombres)}</span>
                     <span className="nota-meta">{e.autor || '—'} · {fmtFecha(e.ts)}</span>
                   </li>
                 ))}

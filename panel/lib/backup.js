@@ -151,6 +151,14 @@ export async function borrarAntiguos({ forzar = false } = {}) {
       );
       borrado[t] = r.rowCount;
     }
+    // La ficha se conserva, pero sin las frases de la charla que respaldaban cada dato.
+    const ids = (await cx.query(
+      `SELECT coalesce(array_agg(l.id), '{}') AS ids FROM hestia.leads l JOIN viejas v
+           ON v.account_id = l.account_id AND v.conversation_id = l.conversation_id`
+    )).rows[0].ids;
+    for (const t of ['leads', 'contactos', 'empresas']) {
+      await cx.query(`UPDATE hestia.${t} SET fuentes = hestia.fuentes_sin_citas(fuentes, $1) WHERE fuentes::text LIKE '%"cita"%'`, [ids]);
+    }
     // Tokens de un solo uso ya vencidos hace mas de 30 dias: no sirven para nada.
     borrado.password_resets = (await cx.query(
       `DELETE FROM hestia.password_resets WHERE expires_at < now() - interval '30 days'`

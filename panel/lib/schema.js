@@ -54,14 +54,14 @@ export async function migrarBase(q) {
 
   // Cuentas de mensajeria de Meta conectadas a la instancia. account_id es el id que llega
   // en el webhook: phone_number_id para WhatsApp, id de la cuenta profesional para Instagram.
-  // perfil: que agente atiende esa cuenta ('b2b' o 'b2c').
+  // perfil: que agente atiende esa cuenta (hestia.perfiles).
   // waba_id / page_id: ids que pide Meta para CAPI y para mandar por Instagram.
   // capi_dataset_id: dataset al que van las conversiones de esta cuenta. En WhatsApp el
   // dataset es por WABA: para tener loops separados B2B y B2C, cada numero en su WABA.
   await q(`CREATE TABLE IF NOT EXISTS hestia.cuentas (
     account_id text PRIMARY KEY,
     canal text NOT NULL CHECK (canal IN ('whatsapp', 'instagram')),
-    perfil text NOT NULL CHECK (perfil IN ('b2b', 'b2c')),
+    perfil text NOT NULL,
     nombre text,
     usuario text,
     waba_id text,
@@ -70,6 +70,8 @@ export async function migrarBase(q) {
     activa boolean NOT NULL DEFAULT true,
     creada_en timestamptz NOT NULL DEFAULT now()
   )`);
+
+  await q('ALTER TABLE hestia.cuentas DROP CONSTRAINT IF EXISTS cuentas_perfil_check');
 
   // Todos los mensajes, entrantes y salientes. Los escribe hestia.ventas_registrar (n8n) y
   // el panel cuando alguien del equipo responde desde la bandeja (usuario_id).
