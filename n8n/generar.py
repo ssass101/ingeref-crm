@@ -185,7 +185,8 @@ else if (/\[\[CORTE_INSULTO\]\]/i.test(crudo)) marca = 'corte_insulto';
 else if (/\[\[CORTE_NO_CLIENTE\]\]/i.test(crudo)) marca = 'corte_no_cliente';
 else if (/\[\[PERDIDO\]\]/i.test(crudo)) marca = 'perdido';
 else if (/\[\[CALIFICADO\]\]/i.test(crudo)) marca = 'calificado';
-let texto = crudo.replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+// Si la respuesta se cortó a mitad de una marca, ese resto tampoco le llega al cliente.
+let texto = crudo.replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[A-Z_]*(\]|:[\s\S]*)?$|\[$/, '').replace(/\n{3,}/g, '\n\n').trim();
 if (marca === 'bot') texto = '';
 else if (!texto) texto = 'Gracias por escribirnos. En breve te respondemos por acá.';
 if (n.canal === 'instagram' && texto.length > 1000) texto = texto.slice(0, 990).trim() + '…';
@@ -303,7 +304,7 @@ ON CONFLICT (account_id, conversation_id) DO NOTHING""",
 
     claude = w.nodo('Claude', 'n8n-nodes-base.httpRequest', 4.2, http(
         'POST', "$env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages'",
-        "{ model: $env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 800, "
+        "{ model: $env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 4000, "
         "system: [ { type: 'text', text: $json.c.system, cache_control: { type: 'ephemeral' } }, { type: 'text', text: $json.c.estado } ], "
         "messages: $json.c.mensajes }",
         headers=[('x-api-key', '={{ $env.ANTHROPIC_API_KEY }}'), ('anthropic-version', '2023-06-01')],
