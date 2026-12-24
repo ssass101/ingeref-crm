@@ -45,6 +45,7 @@ CLIMATIZACIÓN (HVAC): QUÉ ES CADA COSA
 - Más grande no es mejor: un equipo sobredimensionado prende y apaga seguido, controla mal la humedad y se desgasta. Por eso se calcula la carga.
 
 REFRIGERACIÓN: QUÉ ES CADA COSA
+En CO2 las marcas son Tewis y Daikin (ZEAS). Zanotti (cámaras) y AHT (exhibidores) son para otros usos y suelen llevar otros gases: no las nombres como marcas de CO2.
 Media temperatura es conservación (lácteos, carnes frescas, bebidas). Baja temperatura es congelado.
 - Central de CO2 (Tewis): una sala de máquinas alimenta por cañería cámaras, murales y muebles, en media y baja temperatura. Tewis tiene centrales compactas para locales desde unos 300 m2 y otras para supermercados grandes e industria. Muchas permiten recuperar calor para agua caliente o calefacción.
 - Unidad condensadora de CO2 (Daikin CO2 ZEAS): equipo exterior con compresor inverter para cámaras y muebles de media o baja temperatura. Para demandas menores que las de una central.
