@@ -10,6 +10,7 @@
 //   hestia.recontactos_vencidos()      toma los recontactos para mandar ahora
 
 import { PERFILES_INICIALES, PROMPTS_ANTERIORES, TRIAGE_INSTAGRAM } from './prompts';
+import { INFORMACION_B2B } from './conocimiento';
 
 export async function migrarAgente(q) {
   await q(`CREATE TABLE IF NOT EXISTS hestia.perfiles (
@@ -35,6 +36,12 @@ export async function migrarAgente(q) {
       [p.perfil, p.system_prompt, PROMPTS_ANTERIORES]
     );
   }
+  // Conocimiento del agente de empresas: solo si nadie cargó nada todavía.
+  await q(
+    `UPDATE hestia.perfiles SET informacion = $1, actualizado_en = now()
+      WHERE perfil = 'b2b' AND btrim(informacion) = ''`,
+    [INFORMACION_B2B]
+  );
 
   // Entrada: registra el mensaje y devuelve que hacer. Un mensaje nuevo del cliente
   // cancela el recontacto pendiente de esa charla.

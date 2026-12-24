@@ -98,6 +98,10 @@ Instagram es una sola bandeja: mientras el lead no tiene línea, el agente clasi
 definida, atiende el prompt que corresponde. Los prompts se editan en `hestia.perfiles`
 (columnas `system_prompt` e `informacion`), sin tocar código.
 
+Lo que el agente de empresas sabe de Ingeref, climatización, refrigeración, gases y normativa sale de
+`panel/lib/conocimiento.js`. Se carga en `informacion` solo si está vacía: una vez cargado, los
+cambios se hacen en la base.
+
 Variables del servicio de n8n:
 
 | Variable | Para qué |
