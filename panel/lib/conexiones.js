@@ -39,15 +39,22 @@ async function consultarWhatsapp(c) {
   if (!res.ok) return errorDeMeta(res, error);
   const numero = json.display_phone_number || null;
   if (json.status !== 'CONNECTED') return falla(ESTADO_NUMERO[json.status] || 'El número no figura conectado en Meta.', { numero });
-  if (json.health_status?.can_send_message === 'BLOCKED') return falla('Meta no deja enviar mensajes desde este número.', { numero });
+  let aviso = '';
+  if (json.health_status?.can_send_message === 'BLOCKED') {
+    // 141006 = la cuenta de WhatsApp no tiene forma de pago. Meta lo informa como bloqueo, pero
+    // solo impide iniciar conversaciones: contestarle a quien escribe sigue andando.
+    const errores = (json.health_status.entities || []).flatMap((x) => x.errors || []);
+    if (!errores.length || errores.some((e) => e.error_code !== 141006)) return falla('Meta no deja enviar mensajes desde este número.', { numero });
+    aviso = 'Falta la forma de pago en Meta: contesta a quien escribe, pero no puede iniciar conversaciones.';
+  }
   // Sin esta suscripción el número anda, pero los mensajes no llegan al CRM.
-  if (!c.waba_id) return { estado: 'sin_verificar', detalle: 'Falta cargar la cuenta de WhatsApp para comprobar si los mensajes llegan al CRM.', numero };
+  if (!c.waba_id) return { estado: 'sin_verificar', detalle: ['Falta cargar la cuenta de WhatsApp para comprobar si los mensajes llegan al CRM.', aviso].filter(Boolean).join(' '), numero };
   const apps = await graph(`/${encodeURIComponent(c.waba_id)}/subscribed_apps`, { timeout: ESPERA });
   if (!apps.res.ok) return { ...errorDeMeta(apps.res, apps.error), numero };
   const app = json.health_status?.entities?.find((x) => x.entity_type === 'APP')?.id;
   const recibe = apps.json.data?.some((a) => !app || a.whatsapp_business_api_data?.id === app);
   if (!recibe) return falla('El número funciona, pero sus mensajes no están llegando al CRM.', { numero });
-  return { estado: 'conectado', numero };
+  return { estado: 'conectado', numero, detalle: aviso };
 }
 
 async function consultarInstagram(c) {

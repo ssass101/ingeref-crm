@@ -18,6 +18,7 @@ export const AYUDA = {
 
   // Filtros
   filtroLinea: 'Muestra solo los contactos de una línea de negocio. La pone el agente según la charla y se corrige en Datos.',
+  filtroCanal: 'Muestra solo las charlas que entraron por WhatsApp, por Instagram o por un número en particular. Cada charla se contesta siempre por el canal por el que entró.',
   filtroAsignado: 'Muestra los contactos según quién los atiende. «Asignados a mí» son los tuyos y «Sin asignar», los que todavía no tomó nadie.',
   cargarContacto: 'Para sumar a mano a alguien que llegó por otro lado: una llamada, un mail o una recomendación. Queda asignado a vos.',
 

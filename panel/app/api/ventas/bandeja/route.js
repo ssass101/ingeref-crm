@@ -29,6 +29,7 @@ export async function GET(req) {
   const [filas, cuentas] = await Promise.all([listarBandeja({
     linea: url.searchParams.get('linea') || '',
     asignado: url.searchParams.get('asignado') || '',
+    canal: url.searchParams.get('canal') || '',
     userId: user.id,
   }), cuentasDeCharlas()]);
   const est = filas.length ? await estadosRespuesta(filas.map((l) => l.id)) : {};

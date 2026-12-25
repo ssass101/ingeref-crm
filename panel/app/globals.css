@@ -1455,6 +1455,7 @@ button.dt-ia > .icono { margin-right: 0; }
 .cx summary { cursor: pointer; font-weight: 600; color: var(--brand); }
 .cx ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; }
 .cx-canal { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.cx-titulo { font-weight: 600; color: var(--muted); }
 .cx-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: -4px 0 14px; font-size: 13px; }
 .cx-aviso { display: flex; gap: 8px; margin: -4px 0 14px; padding: 9px 12px; border-radius: 4px; font-size: 13px; background: color-mix(in srgb, var(--bad) 10%, var(--surface)); }
 .cx-aviso .icono { color: var(--bad); margin-top: 2px; }

@@ -130,7 +130,8 @@ export const PAUSA_HORAS = 12;
 
 // Charlas de WhatsApp e Instagram (los leads cargados a mano no tienen), con su ultimo
 // mensaje y cuantos mensajes del cliente hay sin leer.
-export async function listarBandeja({ linea = '', asignado = '', userId = null } = {}) {
+// canal: 'whatsapp' o 'instagram' (todas las cuentas de ese canal) o el id de una cuenta.
+export async function listarBandeja({ linea = '', asignado = '', canal = '', userId = null } = {}) {
   return q(
     `SELECT l.id, l.account_id, l.nombre, l.telefono, l.empresa, l.etapa, l.linea, l.origen AS canal,
             coalesce(ua.nombre, ua.email) AS asignado_nombre,
@@ -149,9 +150,10 @@ export async function listarBandeja({ linea = '', asignado = '', userId = null }
        LEFT JOIN hestia.usuarios ua ON ua.id = l.asignado_a
       WHERE l.origen <> 'manual' AND l.vigente
         AND ${SQL_FILTROS(1, 2)}
+        AND ($3::text = '' OR l.origen = $3::text OR l.account_id::text = $3::text)
       ORDER BY um.ts DESC
       LIMIT 300`,
-    [String(linea || ''), filtroAsignado(asignado, userId)]
+    [String(linea || ''), filtroAsignado(asignado, userId), String(canal || '').slice(0, 40)]
   );
 }
 

@@ -61,40 +61,59 @@ export async function Conexion({ embudos, embudo }) {
   );
 }
 
-// Renglón bajo los filtros del tablero. Con una línea elegida, sus canales y cómo están. Con
-// todas, nada: solo avisa si se cortó un canal que ya venía recibiendo mensajes.
+// Renglón bajo los filtros del embudo y de la bandeja: qué canales están conectados y cómo
+// están, aunque todavía no haya charlas. Con una línea elegida, los de esa línea; con todas,
+// todos (cada canal una vez). Si se cortó un canal que ya venía recibiendo mensajes, además,
+// un aviso en rojo. Instagram aparece aunque no esté conectado, para que se vea que falta.
+const AVISA_FALTA = {
+  whatsapp: (embudo) => (embudo ? 'Esta línea de negocio todavía no tiene un WhatsApp propio.' : 'Todavía no hay ningún WhatsApp conectado.'),
+  instagram: () => 'Todavía no hay una cuenta de Instagram conectada: los mensajes de Instagram no llegan al CRM.',
+};
+
 export async function ConexionTablero({ embudos, linea, esAdmin }) {
   const mapa = await conexionesDe(embudos);
   const embudo = embudos.find((e) => e.id === linea);
 
-  if (!embudo) {
-    const cortados = new Map();
-    for (const e of embudos) {
-      for (const c of mapa[e.id]) if (c.estado === 'error' && c.ultimo) cortados.set(c.id, { ...c, embudo: e });
-    }
-    return [...cortados.values()].map((c) => (
-      <p key={c.id} className="cx-aviso" role="alert">
-        <Icono nombre="alerta" size={15} />
-        <span>
-          <strong>Se cortó {c.canal === 'instagram' ? 'el Instagram' : 'el WhatsApp'} {c.numero}</strong> ({lista([c.embudo.nombre, ...c.compartido])}). {c.detalle}{' '}
-          {esAdmin && <Link href={`/admin/embudos?e=${c.embudo.id}`}>Ver detalle</Link>}
-        </span>
-      </p>
-    ));
+  let cuentas;
+  if (embudo) {
+    cuentas = mapa[embudo.id];
+  } else {
+    const unicas = new Map();
+    for (const e of embudos) for (const c of mapa[e.id]) if (!unicas.has(c.id)) unicas.set(c.id, { ...c, embudos: [] });
+    for (const e of embudos) for (const c of mapa[e.id]) unicas.get(c.id).embudos.push(e.nombre);
+    cuentas = [...unicas.values()];
   }
+  const cortados = embudo ? [] : cuentas.filter((c) => c.estado === 'error' && c.ultimo);
+  const faltan = ['whatsapp', 'instagram'].filter((canal) => !cuentas.some((c) => c.canal === canal));
+  const ayuda = (c) => [
+    c.detalle,
+    cuando(c.ultimo),
+    c.embudos ? `Atiende ${lista(c.embudos)}.` : c.compartido.length > 0 && `Compartido con ${lista(c.compartido)}.`,
+  ].filter(Boolean).join(' ');
 
-  const cuentas = mapa[embudo.id];
   return (
-    <p className="cx-linea">
-      {cuentas.map((c) => (
-        <span key={c.id} className="cx-canal" data-ayuda={[c.detalle, cuando(c.ultimo), c.compartido.length > 0 && `Compartido con ${lista(c.compartido)}.`].filter(Boolean).join(' ')}>
-          <Canal canal={c.canal} /><span className="cx-numero">{c.numero}</span><Estado estado={c.estado} />
-        </span>
+    <>
+      {cortados.map((c) => (
+        <p key={`corte-${c.id}`} className="cx-aviso" role="alert">
+          <Icono nombre="alerta" size={15} />
+          <span>
+            <strong>Se cortó {c.canal === 'instagram' ? 'el Instagram' : 'el WhatsApp'} {c.numero}</strong> ({lista(c.embudos)}). {c.detalle}{' '}
+            {esAdmin && <Link href="/admin/embudos">Ver detalle</Link>}
+          </span>
+        </p>
       ))}
-      {!cuentas.some((c) => c.canal === 'whatsapp') && (
-        <span className="cx-canal" data-ayuda="Esta línea de negocio todavía no tiene un WhatsApp propio."><Canal canal="whatsapp" conTexto /><Estado estado="ninguno" /></span>
-      )}
-      {esAdmin && <Link href={`/admin/embudos?e=${embudo.id}`}>Ver detalle</Link>}
-    </p>
+      <p className="cx-linea" aria-label="Canales conectados">
+        <span className="cx-titulo">Canales:</span>
+        {cuentas.map((c) => (
+          <span key={c.id} className="cx-canal" data-ayuda={ayuda(c)}>
+            <Canal canal={c.canal} /><span className="cx-numero">{c.numero}</span><Estado estado={c.estado} />
+          </span>
+        ))}
+        {faltan.map((canal) => (
+          <span key={canal} className="cx-canal" data-ayuda={AVISA_FALTA[canal](embudo)}><Canal canal={canal} conTexto /><Estado estado="ninguno" /></span>
+        ))}
+        {esAdmin && <Link href={embudo ? `/admin/embudos?e=${embudo.id}` : '/admin/embudos'}>Ver detalle</Link>}
+      </p>
+    </>
   );
 }

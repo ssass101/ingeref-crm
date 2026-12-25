@@ -38,6 +38,7 @@ export default function Bandeja({ listaInicial, leadId, cuentasIniciales, cuenta
       if (leadId) { qs.set('lead', leadId); qs.set('despues', ultimoId.current); }
       if (filtros.linea) qs.set('linea', filtros.linea);
       if (filtros.asignado) qs.set('asignado', filtros.asignado);
+      if (filtros.canal) qs.set('canal', filtros.canal);
       const r = await fetch(`/api/ventas/bandeja?${qs}`, { cache: 'no-store' });
       if (!r.ok) return;
       const d = await r.json();
@@ -55,7 +56,7 @@ export default function Bandeja({ listaInicial, leadId, cuentasIniciales, cuenta
         }
       }
     } catch { /* sin red: se reintenta en el proximo ciclo */ }
-  }, [leadId, filtros.linea, filtros.asignado]);
+  }, [leadId, filtros.linea, filtros.asignado, filtros.canal]);
 
   useEffect(() => {
     const t = setInterval(() => { if (!document.hidden) refrescar(); }, CADA_MS);
@@ -123,7 +124,7 @@ export default function Bandeja({ listaInicial, leadId, cuentasIniciales, cuenta
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nombre, teléfono o texto" aria-label="Buscar charla" />
         </div>
         {lista.length === 0 && (
-          <div className="kb-vacio kb-nuevo"><Icono nombre="bandeja" size={24} />{filtros.linea || filtros.asignado ? 'Ninguna charla coincide con los filtros.' : 'Todavía no hay charlas. Cuando alguien escriba por WhatsApp o Instagram, aparece acá.'}</div>
+          <div className="kb-vacio kb-nuevo"><Icono nombre="bandeja" size={24} />{filtros.linea || filtros.asignado || filtros.canal ? 'Ninguna charla coincide con los filtros.' : 'Todavía no hay charlas. Cuando alguien escriba por WhatsApp o Instagram, aparece acá.'}</div>
         )}
         {lista.length > 0 && visibles.length === 0 && <div className="kb-vacio kb-nuevo"><Icono nombre="bandeja" size={24} />Nada coincide con la búsqueda.</div>}
         {visibles.map((l) => (

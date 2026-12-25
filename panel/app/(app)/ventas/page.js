@@ -57,7 +57,7 @@ export default async function Ventas({ searchParams }) {
         Contactos de todas las líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
       </Encabezado>
       <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} embudos={embudos}>
-        <Suspense key={filtros.linea || ''} fallback={filtros.linea ? <Buscando /> : null}>
+        <Suspense key={filtros.linea || ''} fallback={<Buscando />}>
           <ConexionTablero embudos={embudos} linea={filtros.linea} esAdmin={user.rol === 'admin'} />
         </Suspense>
       </Tablero>

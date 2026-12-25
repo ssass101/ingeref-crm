@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { q } from '@/lib/db';
@@ -16,6 +16,7 @@ import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 import Encabezado from '../../Encabezado';
 import { Avatar, Canal, Etapa, Linea } from '../Pastillas';
 import Bandeja from './Bandeja';
+import { ConexionTablero, Buscando } from '../../Conexion';
 import { estadosRespuesta } from '@/lib/alertas';
 import { metaAnunciosConfigurado } from '@/lib/meta-anuncios';
 import { capiDe, capiVentasActivo, EVENTO_LABEL } from '@/lib/capi-ventas';
@@ -134,6 +135,7 @@ export default async function BandejaPage({ searchParams }) {
   const [embudos, nombres] = await Promise.all([listarEmbudos(), nombresDeEmbudos()]);
   if (nombres[sp?.linea]) filtros.linea = sp.linea;
   if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
+  if (sp?.canal) filtros.canal = String(sp.canal).slice(0, 40);
   const [filas, usuarios, cuentas] = await Promise.all([
     listarBandeja({ ...filtros, userId: user.id }),
     usuariosAsignables(),
@@ -141,6 +143,10 @@ export default async function BandejaPage({ searchParams }) {
   ]);
   const est = filas.length ? await estadosRespuesta(filas.map((l) => l.id)) : {};
   const lista = filas.map((l) => ({ ...l, sem: est[l.id] || null }));
+  const canales = Object.entries(cuentas).map(([id, c]) => ({
+    value: id,
+    label: [c.canal === 'instagram' ? 'Instagram' : 'WhatsApp', c.nombre, c.numero].filter(Boolean).join(' · '),
+  }));
   const pedido = Number(sp?.lead) || lista[0]?.id || null;
   const lead = pedido ? await leadDe(pedido) : null;
   const conChat = lead && lead.origen !== 'manual';
@@ -163,11 +169,14 @@ export default async function BandejaPage({ searchParams }) {
       <Encabezado icono="bandeja" titulo="Bandeja">
         Los mensajes de WhatsApp e Instagram. Elegí una charla, contestala y, en la ficha del contacto, asignala, cambiala de etapa o agendá una tarea.
       </Encabezado>
-      <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} embudos={embudos} />
+      <Filtros base="/ventas/bandeja" filtros={filtros} usuarios={usuarios} embudos={embudos} canales={canales} />
+      <Suspense key={filtros.linea || ''} fallback={<Buscando />}>
+        <ConexionTablero embudos={embudos} linea={filtros.linea} esAdmin={user.rol === 'admin'} />
+      </Suspense>
 
       <div className="bandeja">
         <Bandeja
-          key={`${lead?.id || 0}-${filtros.linea || ''}-${filtros.asignado || ''}`}
+          key={`${lead?.id || 0}-${filtros.linea || ''}-${filtros.asignado || ''}-${filtros.canal || ''}`}
           listaInicial={lista.map((l) => ({ ...l, sin_leer: l.id === lead?.id ? 0 : l.sin_leer }))}
           leadId={conChat ? lead.id : null}
           cuentasIniciales={cuentas}
