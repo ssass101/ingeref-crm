@@ -68,8 +68,12 @@ export async function estadosRespuesta(leadIds = null) {
   const filas = await q(
     `WITH base AS (
        SELECT l.id, l.account_id, l.conversation_id,
+              -- Si después volvió a Nuevo o pasó a Perdido, ya no espera contacto por haber calificado.
               (SELECT max(e.ts) FROM hestia.lead_eventos e
-                WHERE e.lead_id = l.id AND e.tipo = 'etapa' AND e.a = 'calificado') AS calif_ts,
+                WHERE e.lead_id = l.id AND e.tipo = 'etapa' AND e.a = 'calificado'
+                  AND NOT EXISTS (SELECT 1 FROM hestia.lead_eventos e2
+                                   WHERE e2.lead_id = l.id AND e2.tipo = 'etapa' AND e2.a IN ('nuevo', 'perdido')
+                                     AND e2.ts > e.ts)) AS calif_ts,
               (SELECT max(m.ts) FROM hestia.mensajes m
                 WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id
                   AND m.direccion = 'saliente' AND m.usuario_id IS NOT NULL) AS humano_ts,
