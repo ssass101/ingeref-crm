@@ -43,7 +43,7 @@ async function consultarWhatsapp(c) {
   if (json.health_status?.can_send_message === 'BLOCKED') {
     // 141006 = la cuenta de WhatsApp no tiene forma de pago. Meta lo informa como bloqueo, pero
     // solo impide iniciar conversaciones: contestarle a quien escribe sigue andando.
-    const errores = (json.health_status.entities || []).flatMap((x) => x.errors || []);
+    const errores = (json.health_status.entities || []).filter((x) => x.can_send_message === 'BLOCKED').flatMap((x) => x.errors || []);
     if (!errores.length || errores.some((e) => e.error_code !== 141006)) return falla('Meta no deja enviar mensajes desde este número.', { numero });
     aviso = 'Falta la forma de pago en Meta: contesta a quien escribe, pero no puede iniciar conversaciones.';
   }
