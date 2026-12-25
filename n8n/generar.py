@@ -115,7 +115,7 @@ for (const it of $input.all()) {
       const v = ch.value || {};
       const cuenta = v.metadata && v.metadata.phone_number_id;
       const nombres = {};
-      for (const c of v.contacts || []) nombres[c.wa_id] = (c.profile && c.profile.name) || '';
+      for (const c of v.contacts || []) { const n = (c.profile && c.profile.name) || ''; if (c.wa_id) nombres[c.wa_id] = n; if (c.user_id) nombres[c.user_id] = n; }
       for (const m of v.messages || []) {
         let texto = '', tipo = '', id = '', mime = '';
         if (m.type === 'text') texto = (m.text && m.text.body) || '';
@@ -127,7 +127,7 @@ for (const it of $input.all()) {
         } else texto = `[${m.type}]`;
         const r = m.referral || null;
         salida.push({ json: {
-          canal: 'whatsapp', account: cuenta, conv: m.from, tel: m.from, nombre: nombres[m.from] || '',
+          canal: 'whatsapp', account: cuenta, conv: m.from || m.from_user_id, tel: m.from || '', nombre: nombres[m.from] || nombres[m.from_user_id] || '',
           event_id: m.id, texto, media_tipo: tipo, media_id: id, media_mime: mime, media_url: '',
           origen: r ? { source_type: r.source_type || '', source_id: r.source_id || '', source_url: r.source_url || '',
                         ctwa_clid: r.ctwa_clid || '', headline: r.headline || '', body: r.body || '',
