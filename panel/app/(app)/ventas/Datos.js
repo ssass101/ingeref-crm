@@ -126,7 +126,8 @@ function Editor({ leadId, linea, campos, embudos, cerrar }) {
   );
 }
 
-export function FichaDatos({ leadId, linea, campos, embudos, colegas }) {
+// verColega: adónde lleva el nombre de otro contacto de la misma empresa.
+export function FichaDatos({ leadId, linea, campos, embudos, colegas, verColega = '/ventas/bandeja?lead=' }) {
   const [editando, setEditando] = useState(false);
   const [cerrar] = useState(() => () => setEditando(false));
   if (editando) return <Editor {...{ leadId, linea, campos, embudos, cerrar }} />;
@@ -141,7 +142,7 @@ export function FichaDatos({ leadId, linea, campos, embudos, colegas }) {
               <p className="nota-meta" style={{ margin: 0 }}>
                 Otros contactos:{' '}
                 {colegas.map((x, i) => (
-                  <span key={x.id}>{i ? ', ' : ''}<Link href={`/ventas/bandeja?lead=${x.id}`}>{x.nombre}</Link>{x.cargo ? ` (${x.cargo})` : ''}</span>
+                  <span key={x.id}>{i ? ', ' : ''}<Link href={`${verColega}${x.id}`}>{x.nombre}</Link>{x.cargo ? ` (${x.cargo})` : ''}</span>
                 ))}
               </p>
             )}

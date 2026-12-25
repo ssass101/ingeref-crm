@@ -5,19 +5,21 @@ import { fmtFecha } from '@/lib/format';
 import { AYUDA, AYUDA_ETAPA } from '@/lib/ayudas';
 import Icono from '../../../Icono';
 import Ayuda from '../../Ayuda';
-import { Avatar } from '../Pastillas';
+import { Avatar, CANAL_LABEL } from '../Pastillas';
 import { FormAsignar, FormEtapa } from '../Formularios';
 import { DatosResumen } from '../Datos';
+import { parecidosA } from '@/lib/contactos';
 
 const LLEGO = { manual: 'Cargado a mano', instagram: 'Escribió por Instagram', whatsapp: 'Escribió por WhatsApp' };
 
 // Resumen de una persona para mirarla sin salir de la lista: quién es, en qué está, qué sigue
 // y lo último que pasó. La etapa y el responsable son los de su oportunidad más reciente.
-export default async function Resumen({ id, nombres }) {
+export default async function Resumen({ id, nombres, qs }) {
   const lead = await leadDe(id);
   if (!lead) return <p className="nota-meta">Ese contacto ya no existe.</p>;
-  const [datos, usuarios, otras, { tarea, eventos }] = await Promise.all([
-    datosDeLead(lead.id), usuariosAsignables(), otrasOportunidades(lead), resumenDePersona(lead),
+  const ficha = `/ventas/contactos/${lead.id}${qs ? `?${qs}` : ''}`;
+  const [datos, usuarios, otras, { tarea, eventos }, parecidos] = await Promise.all([
+    datosDeLead(lead.id), usuariosAsignables(), otrasOportunidades(lead), resumenDePersona(lead), parecidosA(lead),
   ]);
   const dato = (clave) => datos.find((d) => d.clave === clave)?.valor;
   const nombre = lead.nombre || lead.telefono || 'Sin nombre';
@@ -34,7 +36,17 @@ export default async function Resumen({ id, nombres }) {
         </div>
       </div>
 
-      <Link href={`/ventas/bandeja?lead=${lead.id}`} className="btn primary"><Icono nombre="mensaje" size={14} />{manual ? 'Abrir en la bandeja' : 'Abrir chat'}</Link>
+      <div className="pc-botones">
+        <Link href={ficha} className="btn primary"><Icono nombre="ficha" size={14} />Ver ficha completa</Link>
+        <Link href={`/ventas/bandeja?lead=${lead.id}`} className="btn"><Icono nombre="mensaje" size={14} />{manual ? 'Abrir en la bandeja' : 'Abrir chat'}</Link>
+      </div>
+
+      {parecidos.length > 0 && (
+        <div className="pc-repetido">
+          <Icono nombre="alerta" size={16} />
+          <div><strong>Puede estar repetido.</strong> Hay un contacto {parecidos[0].canal === 'manual' ? 'cargado a mano' : `de ${CANAL_LABEL[parecidos[0].canal]}`} con un nombre parecido: {parecidos[0].nombre}. <Link href={`${ficha}#datos`}>Comparar en la ficha</Link></div>
+        </div>
+      )}
 
       <div>
         <div className="pc-dos">

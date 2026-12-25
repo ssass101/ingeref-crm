@@ -192,7 +192,7 @@ export default async function Contactos({ searchParams }) {
       {ver && (
         <PanelLado contacto={ver} cerrarHref={lista}>
           <Suspense key={ver} fallback={<p className="nota-meta" role="status">Buscando el contacto…</p>}>
-            <Resumen id={ver} nombres={nombres} />
+            <Resumen id={ver} nombres={nombres} qs={qs} />
           </Suspense>
         </PanelLado>
       )}
