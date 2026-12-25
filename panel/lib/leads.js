@@ -220,7 +220,7 @@ export async function listarContactos({ q: texto = '', etapa = '', origen = '', 
        SELECT DISTINCT ON (clave) clave, id, nombre, telefono, empresa, ciudad, etapa, origen, linea,
               origen_tipo, campana, conjunto, anuncio, ad_id, creado_en, todo,
               bool_or($6 <> '' AND todo->>$6 = $7) OVER (PARTITION BY clave) AS con_valor,
-              greatest(actualizado_en, coalesce(ultimo_ts, creado_en)) AS ultimo_contacto,
+              coalesce(ultimo_ts, creado_en) AS ultimo_contacto,
               count(*) OVER (PARTITION BY clave) AS oportunidades,
               -- datos de cualquier charla de la misma persona, por si el mas nuevo no los tiene
               max(nombre) OVER (PARTITION BY clave) AS nombre_alt,
