@@ -1433,7 +1433,17 @@ button.dt-ia > .icono { margin-right: 0; }
 
 /* ---- Usuarios ---- */
 .accesos { width: 100%; max-width: 380px; }
-.tabla-usuarios .accesos { min-width: 325px; }
+.vt .tabla-usuarios { table-layout: fixed; width: 100%; min-width: 1165px; }
+.nu-campos { display: grid; gap: 10px; max-width: 320px; }
+.vt .nu-campos label { display: grid; gap: 4px; }
+.vt .nu input:not([type='checkbox']), .vt .nu select { width: 100%; }
+.vt .nu select { padding-left: 6px; padding-right: 0; }
+@media (max-width: 1000px) {
+  .vt .nu { min-width: 0; }
+  .vt .nu, .nu > tbody, .nu > tbody > tr, .nu > tbody > tr > td { display: block; }
+  .nu > colgroup { display: none; }
+  .vt .nu > tbody > tr > td { border: 0; }
+}
 .vt .accesos .ac-todos { display: flex; align-items: center; gap: 7px; margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--text); }
 .vt .accesos input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); vertical-align: middle; }
 .vt .accesos table { width: 100%; border-collapse: collapse; }

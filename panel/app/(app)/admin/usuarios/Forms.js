@@ -12,48 +12,56 @@ const enviar = (accion) => (e) => {
   startTransition(() => accion(fd));
 };
 
-function CamposNuevo({ embudos }) {
+function FilaNuevo({ embudos, pending }) {
   const [rol, setRol] = useState('equipo');
   return (
-    <>
-      <div className="grid cols-2">
-        <label>
-          Email
-          <input name="email" type="email" required autoComplete="off" />
-        </label>
-        <label>
-          Nombre
-          <input name="nombre" autoComplete="off" />
-        </label>
-        <label>
-          Contraseña inicial
-          <span className="hint">Mínimo 10 caracteres. Compartísela al usuario por un canal seguro.</span>
-          <input name="password" type="text" required minLength={10} autoComplete="off" />
-        </label>
-        <label>
-          Rol
-          <select name="rol" value={rol} onChange={(e) => setRol(e.target.value)}>
-            <option value="equipo">Equipo Ingeref (ventas y técnicos)</option>
-            <option value="admin">Agencia (administra todo)</option>
-          </select>
-        </label>
-      </div>
-      <Accesos embudos={embudos} rol={rol} ve={[]} />
-    </>
+    <tr>
+      <td>
+        <div className="nu-campos">
+          <label>Nombre<input name="nombre" autoComplete="off" /></label>
+          <label>Email<input name="email" type="email" required autoComplete="off" /></label>
+        </div>
+      </td>
+      <td>
+        <div className="nu-campos">
+          <label>
+            Rol
+            <select name="rol" value={rol} onChange={(e) => setRol(e.target.value)}>
+              <option value="equipo">Equipo Ingeref</option>
+              <option value="admin">Agencia</option>
+            </select>
+          </label>
+        </div>
+      </td>
+      <td><Accesos embudos={embudos} rol={rol} ve={[]} /></td>
+      <td colSpan={4}>
+        <div className="nu-campos">
+          <label>
+            Contraseña inicial
+            <input name="password" type="text" required minLength={10} autoComplete="off" />
+            <span className="hint">Mínimo 10 caracteres. Compartísela por un canal seguro.</span>
+          </label>
+          <div><button className="primary" disabled={pending}><Icono nombre="agregar" size={14} />{pending ? 'Creando…' : 'Crear usuario'}</button></div>
+        </div>
+      </td>
+    </tr>
   );
 }
 
-export function NuevoUsuarioForm({ embudos }) {
+// Una fila con las mismas columnas que la tabla de usuarios. columnas: el <colgroup> compartido.
+export function NuevoUsuarioForm({ embudos, columnas }) {
   const [state, action, pending] = useActionState(crearUsuario, null);
   return (
-    <form onSubmit={enviar(action)} className="stack">
-      {/* Al crear uno, los campos arrancan de nuevo. */}
-      <CamposNuevo key={state?.n || 0} embudos={embudos} />
-      {state?.error && <div className="msg-error" role="alert">{state.error}</div>}
-      {state?.ok && <div className="msg-ok" role="status">{state.ok}</div>}
-      <div className="row">
-        <button className="primary" disabled={pending}><Icono nombre="agregar" size={14} />{pending ? 'Creando…' : 'Crear usuario'}</button>
+    <form onSubmit={enviar(action)}>
+      <div className="card table-wrap" style={{ padding: 0 }}>
+        <table className="tabla-usuarios nu">
+          {columnas}
+          {/* Al crear uno, los campos arrancan de nuevo. */}
+          <tbody><FilaNuevo key={state?.n || 0} embudos={embudos} pending={pending} /></tbody>
+        </table>
       </div>
+      {state?.error && <p className="msg-error" role="alert">{state.error}</p>}
+      {state?.ok && <p className="msg-ok" role="status">{state.ok}</p>}
     </form>
   );
 }
@@ -87,7 +95,7 @@ export function CambiarPasswordForm({ id }) {
         minLength={10}
         required
         autoComplete="off"
-        style={{ width: 170 }}
+        style={{ width: '100%' }}
       />
       <button className="small" disabled={pending}>Cambiar</button>
       {state?.error && <span className="msg-error">{state.error}</span>}

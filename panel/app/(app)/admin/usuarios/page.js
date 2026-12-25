@@ -16,6 +16,9 @@ export const dynamic = 'force-dynamic';
 
 const Th = ({ icono, children }) => <th><span className="th-icono"><Icono nombre={icono} size={13} />{children}</span></th>;
 
+// Las dos tablas comparten los anchos, así «Nuevo usuario» queda alineado con los demás.
+const COLUMNAS = <colgroup>{[210, 148, 350, 116, 84, 88, null].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>;
+
 export default async function Usuarios() {
   const yo = await requireAdmin();
   const embudos = await listarEmbudos();
@@ -32,6 +35,7 @@ export default async function Usuarios() {
 
       <div className="card table-wrap" style={{ padding: 0 }}>
         <table className="tabla-usuarios">
+            {COLUMNAS}
           <thead>
             <tr>
               <Th icono="cuenta">Usuario</Th>
@@ -86,9 +90,7 @@ export default async function Usuarios() {
       </div>
 
       <h2 className="bloque con-icono"><Icono nombre="agregar" size={17} />Nuevo usuario</h2>
-      <div className="card" style={{ maxWidth: 720 }}>
-        <NuevoUsuarioForm embudos={embudos} />
-      </div>
+      <NuevoUsuarioForm embudos={embudos} columnas={COLUMNAS} />
     </div>
   );
 }
