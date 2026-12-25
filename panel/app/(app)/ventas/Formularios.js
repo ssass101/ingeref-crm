@@ -12,7 +12,8 @@ export function Estado({ estado }) {
   return null;
 }
 
-export function FormEtapa({ leadId, etapa, motivo, etapas, montoConfirmado }) {
+// discreto: el botón aparece recién cuando se elige otra opción (panel de Contactos).
+export function FormEtapa({ leadId, etapa, motivo, etapas, montoConfirmado, discreto = false }) {
   const [estado, accion, pendiente] = useActionState(moverEtapaForm, null);
   const [elegida, setElegida] = useState(etapa);
   useEffect(() => setElegida(etapa), [etapa]);
@@ -28,7 +29,7 @@ export function FormEtapa({ leadId, etapa, motivo, etapas, montoConfirmado }) {
       {elegida === 'ganado' && etapa !== 'ganado' && !montoConfirmado && (
         <p className="nota-meta" style={{ margin: 0 }}>Antes, cargá o confirmá el monto en Datos: el que leyó la IA es una estimación y no se informa a Meta como venta.</p>
       )}
-      <button className="small primary" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Guardar'}</button>
+      {(!discreto || elegida !== etapa) && <button className="small primary" disabled={pendiente}>{pendiente ? 'Guardando…' : 'Guardar'}</button>}
       <Estado estado={estado} />
     </form>
   );
@@ -48,16 +49,17 @@ export function FormNota({ leadId }) {
   );
 }
 
-export function FormAsignar({ leadId, asignado, usuarios }) {
+export function FormAsignar({ leadId, asignado, usuarios, discreto = false }) {
   const [estado, accion, pendiente] = useActionState(asignarLead, null);
+  const [cambio, setCambio] = useState(false);
   return (
-    <form action={accion} className="row" style={{ gap: 6 }}>
+    <form action={accion} className={discreto ? 'form-mini' : 'row'} style={discreto ? undefined : { gap: 6 }}>
       <input type="hidden" name="lead_id" value={leadId} />
-      <select name="asignado_a" defaultValue={asignado || ''} aria-label="Asignado a">
+      <select name="asignado_a" defaultValue={asignado || ''} aria-label="Asignado a" onChange={(e) => setCambio(e.target.value !== String(asignado || ''))}>
         <option value="">Sin asignar</option>
         {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
       </select>
-      <button className="small" disabled={pendiente}>{pendiente ? '…' : 'Asignar'}</button>
+      {(!discreto || cambio) && <button className={`small${discreto ? ' primary' : ''}`} disabled={pendiente}>{pendiente ? '…' : discreto ? 'Guardar' : 'Asignar'}</button>}
       <Estado estado={estado} />
     </form>
   );

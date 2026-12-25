@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, ETAPA_LABEL, listarContactos, campanasConLeads, resumenPorCampana } from '@/lib/leads';
@@ -7,6 +8,8 @@ import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
 import Icono from '../../../Icono';
 import FormFiltros from './FormFiltros';
+import PanelLado from './PanelLado';
+import Resumen from './Resumen';
 import Encabezado from '../../Encabezado';
 import { Avatar, Etapa, Linea } from '../Pastillas';
 import Ayuda from '../../Ayuda';
@@ -38,6 +41,10 @@ export default async function Contactos({ searchParams }) {
   const usa = (clave) => campos.some((c) => c.clave === clave);
   const est = contactos.length ? await estadosRespuesta(contactos.map((c) => c.id)) : {};
   const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v)).toString();
+  // El contacto abierto en el panel del costado viaja en la dirección: Atrás lo cierra.
+  const ver = Number(sp.ver) > 0 ? Number(sp.ver) : null;
+  const lista = `/ventas/contactos${qs ? `?${qs}` : ''}`;
+  const verHref = (id) => `/ventas/contactos?${qs ? `${qs}&` : ''}ver=${id}`;
 
   return (
     <>
@@ -47,7 +54,7 @@ export default async function Contactos({ searchParams }) {
           <Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>
         </>
       )}>
-        Todas las personas que escribieron o cargaste a mano. Cada una aparece una sola vez, aunque tenga más de una oportunidad.
+        Todas las personas que escribieron o cargaste a mano. Tocá un nombre para ver su resumen sin salir de la lista.
       </Encabezado>
 
       <FormFiltros key={qs}>
@@ -119,12 +126,12 @@ export default async function Contactos({ searchParams }) {
               </td></tr>
             )}
             {contactos.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.id} className={c.id === ver ? 'abierto' : undefined}>
                 <td>
                   <div className="quien">
                     <Avatar nombre={c.nombre} etapa={c.etapa} canal={c.origen} />
                     <div>
-                      <Link href={`/ventas/bandeja?lead=${c.id}`}>{c.nombre || 'Sin nombre'}</Link>
+                      <Link id={`contacto-${c.id}`} href={verHref(c.id)} scroll={false}>{c.nombre || 'Sin nombre'}</Link>
                       {c.oportunidades > 1 && <span className="nota-meta"> · {c.oportunidades} oportunidades</span>}
                       <div className="nota-meta">{c.telefono || 'Sin teléfono'}</div>
                     </div>
@@ -180,6 +187,14 @@ export default async function Contactos({ searchParams }) {
             Cuenta un lead como Calificado, Visita, etc. si llegó a esa etapa aunque después haya avanzado o se haya perdido. Cada oportunidad es un lead.
           </p>
         </>
+      )}
+
+      {ver && (
+        <PanelLado contacto={ver} cerrarHref={lista}>
+          <Suspense key={ver} fallback={<p className="nota-meta" role="status">Buscando el contacto…</p>}>
+            <Resumen id={ver} nombres={nombres} />
+          </Suspense>
+        </PanelLado>
       )}
     </>
   );

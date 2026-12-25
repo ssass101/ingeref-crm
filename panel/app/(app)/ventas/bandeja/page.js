@@ -2,7 +2,7 @@ import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { q } from '@/lib/db';
-import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, archivosDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables } from '@/lib/leads';
+import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, archivosDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables, textoEvento } from '@/lib/leads';
 import { listarEmbudos, nombresDeEmbudos, datosDeLead } from '@/lib/embudos';
 import { cuentasDeCharlas } from '@/lib/conexiones';
 import { mensajeriaConfigurada } from '@/lib/mensajeria';
@@ -23,17 +23,6 @@ import { metaAnunciosConfigurado } from '@/lib/meta-anuncios';
 import { capiDe, capiVentasActivo, EVENTO_LABEL } from '@/lib/capi-ventas';
 
 export const dynamic = 'force-dynamic';
-
-function textoEvento(e, nombres) {
-  if (e.tipo === 'alta') return `Entró como ${ETAPA_LABEL[e.a] || e.a}${e.detalle ? ` (${e.detalle})` : ''}`;
-  if (e.tipo === 'etapa') {
-    const base = `${ETAPA_LABEL[e.de] || e.de || '—'} → ${ETAPA_LABEL[e.a] || e.a}`;
-    return e.detalle ? `${base} (${e.detalle})` : base;
-  }
-  if (e.tipo === 'nota') return 'Nota agregada';
-  if (e.tipo === 'linea') return `Línea de negocio: ${nombres[e.a] || e.a || 'sin definir'}`;
-  return e.detalle || e.tipo;
-}
 
 // De dónde vino el lead: si fue un anuncio de Meta, campaña, conjunto y anuncio (los nombres
 // los completa el panel con la API de Meta) y lo que decía el anuncio.

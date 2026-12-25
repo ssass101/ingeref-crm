@@ -154,6 +154,29 @@ export function FichaDatos({ leadId, linea, campos, embudos, colegas }) {
   );
 }
 
+// Los datos de un vistazo, sin editar: los que faltan quedan plegados.
+export function DatosResumen({ campos }) {
+  const [todos, setTodos] = useState(false);
+  const llenos = campos.filter((c) => c.valor);
+  const vacios = campos.filter((c) => !c.valor);
+  return (
+    <>
+      {llenos.length === 0 && <p className="nota-meta" style={{ margin: 0 }}>Todavía no hay datos cargados.</p>}
+      <dl className="dt">
+        {llenos.map((c) => <div key={c.clave} className="dt-fila"><dt>{c.nombre}</dt><dd>{mostrar(c)}</dd></div>)}
+        {todos && vacios.map((c) => (
+          <div key={c.clave} className="dt-fila"><dt>{c.nombre}</dt><dd className="apagado">{c.rechazado ? 'No lo quiso dar' : 'Sin dato'}</dd></div>
+        ))}
+      </dl>
+      {vacios.length > 0 && (
+        <button type="button" className="pc-mas" aria-expanded={todos} onClick={() => setTodos(!todos)}>
+          {todos ? 'Ocultar los datos sin completar' : `Mostrar ${vacios.length} ${vacios.length === 1 ? 'dato' : 'datos'} sin completar`}
+        </button>
+      )}
+    </>
+  );
+}
+
 export function FormNuevoLead({ etapas, embudos, campos }) {
   const [estado, accion, pendiente] = useActionState(crearLeadManual, null);
   const [linea, setLinea] = useState('');
