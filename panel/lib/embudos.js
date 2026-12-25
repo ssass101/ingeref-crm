@@ -1,5 +1,6 @@
 import { q } from './db';
 import { FIJOS } from './campos';
+import { alcanceDe, veEmbudo } from './acceso';
 
 // Embudos (líneas de negocio) y los datos que usa cada uno. Se administran en
 // Administración > Embudos; acá solo se leen.
@@ -11,6 +12,11 @@ export async function listarEmbudos({ inactivos = false } = {}) {
       WHERE e.activo OR $1 ORDER BY e.creado_en, e.id`,
     [inactivos]
   );
+}
+
+// Los embudos activos a los que entra un usuario: los que se le ofrecen en filtros y formularios.
+export async function embudosDe(user) {
+  return (await listarEmbudos()).filter((e) => veEmbudo(user, e.id));
 }
 
 // { id: nombre }, con los inactivos: puede haber contactos viejos en ellos.
@@ -32,16 +38,15 @@ export async function camposConModo(embudo) {
 
 // Campos prendidos de cada embudo activo, para el alta a mano: { hvac: [...], ... }. La clave
 // '' es para cuando todavía no se eligió: solo los fijos.
-export async function camposPorEmbudo() {
+export async function camposPorEmbudo(user) {
   const filas = await q(
     `SELECT ce.embudo, ${COLS}, ce.modo
        FROM hestia.campos_embudo ce JOIN hestia.campos c ON c.clave = ce.clave JOIN hestia.embudos e ON e.id = ce.embudo
       WHERE ce.modo <> 'apagado' AND e.activo ORDER BY c.orden, c.creado_en, c.clave`
   );
   const mapa = {};
-  for (const { embudo, ...c } of filas) (mapa[embudo] ??= []).push(c);
-  const alguno = Object.values(mapa)[0] || [];
-  mapa[''] = alguno.filter((c) => FIJOS.includes(c.clave));
+  for (const { embudo, ...c } of filas) if (veEmbudo(user, embudo)) (mapa[embudo] ??= []).push(c);
+  mapa[''] = Object.values(mapa)[0]?.filter((c) => FIJOS.includes(c.clave)) || [];
   return mapa;
 }
 
@@ -64,12 +69,13 @@ export async function datosDeLead(leadId, correr = q) {
   );
 }
 
-// Campos prendidos en al menos un embudo: columnas del CSV y filtros de Contactos.
-export async function camposEnUso() {
+// Campos prendidos en al menos un embudo de los que ve el usuario: columnas del CSV y filtros de Contactos.
+export async function camposEnUso(user) {
   return q(
     `SELECT ${COLS} FROM hestia.campos c
       WHERE EXISTS (SELECT 1 FROM hestia.campos_embudo ce JOIN hestia.embudos e ON e.id = ce.embudo
-                     WHERE ce.clave = c.clave AND ce.modo <> 'apagado' AND e.activo)
-      ORDER BY c.orden, c.creado_en, c.clave`
+                     WHERE ce.clave = c.clave AND ce.modo <> 'apagado' AND e.activo AND ($1::text[] IS NULL OR e.id = ANY ($1::text[])))
+      ORDER BY c.orden, c.creado_en, c.clave`,
+    [alcanceDe(user)]
   );
 }

@@ -1432,11 +1432,31 @@ button.dt-ia > .icono { margin-right: 0; }
 @media (max-width: 1000px) { .tareas-tablero { grid-template-columns: 1fr; } }
 
 /* ---- Usuarios ---- */
-.casillas { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.vt .casillas label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; white-space: nowrap; }
-.vt .casillas input { width: 15px; height: 15px; accent-color: var(--brand); }
-.casillas .icono { color: var(--muted); }
-.tabla-usuarios .casillas { flex-direction: column; margin-bottom: 4px; }
+.accesos { width: 100%; max-width: 380px; }
+.vt .tabla-usuarios { table-layout: fixed; width: 100%; min-width: 1165px; }
+.nu-campos { display: grid; gap: 10px; max-width: 320px; }
+.vt .nu-campos label { display: grid; gap: 4px; }
+.vt .nu input:not([type='checkbox']), .vt .nu select { width: 100%; }
+.vt .nu select { padding-left: 6px; padding-right: 0; }
+@media (max-width: 1000px) {
+  .vt .nu { min-width: 0; }
+  .vt .nu, .nu > tbody, .nu > tbody > tr, .nu > tbody > tr > td { display: block; }
+  .nu > colgroup { display: none; }
+  .vt .nu > tbody > tr > td { border: 0; }
+}
+.vt .accesos .ac-todos { display: flex; align-items: center; gap: 7px; margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--text); }
+.vt .accesos input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); vertical-align: middle; }
+.vt .accesos table { width: 100%; border-collapse: collapse; }
+.vt .accesos th, .vt .accesos td { padding: 5px 0; border: 0; border-top: 1px solid var(--line); background: none; font-size: 13px; text-align: center; vertical-align: middle; }
+.vt .accesos thead th { border-top: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.vt .accesos th:first-child { text-align: left; }
+.vt .accesos tbody th { font-weight: 400; color: var(--text); white-space: normal; }
+.accesos tbody th span { display: inline-flex; align-items: center; gap: 7px; }
+.vt .accesos th + th, .accesos td { width: 62px; }
+.vt .accesos .ac-mail { width: 104px; white-space: nowrap; }
+.accesos .icono { flex: none; color: var(--muted); }
+.vt .accesos .ac-no th { color: var(--muted); }
+.vt .ac-aviso { display: flex; gap: 6px; max-width: 380px; margin: 0; font-size: 12.5px; color: var(--warn); }
 .vt .grid label { align-content: end; }
 
 /* Canales conectados a cada embudo (Conexion.js). */

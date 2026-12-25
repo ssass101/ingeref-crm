@@ -9,7 +9,8 @@ const COOKIE = 'ingeref_session';
 
 // Roles del CRM:
 //   admin  = agencia (Canvas): todo, incluida la administracion de usuarios y la pausa global.
-//   equipo = vendedores y tecnicos de Ingeref: bandeja, embudo, contactos y tareas.
+//   equipo = vendedores y tecnicos de Ingeref: bandeja, embudo, contactos y tareas, solo de
+//            los embudos que les da la agencia (ver acceso.js).
 export const ROLES = ['admin', 'equipo'];
 export const ROL_LABEL = { admin: 'Agencia', equipo: 'Equipo Ingeref' };
 
@@ -51,7 +52,7 @@ export const getUser = cache(async () => {
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ['HS256'] });
     const rows = await q(
-      'SELECT id, email, nombre, rol, avisos_lineas, password_changed_at, totp_enabled FROM hestia.usuarios WHERE id = $1 AND activo = true',
+      'SELECT id, email, nombre, rol, embudos, avisos_lineas, password_changed_at, totp_enabled FROM hestia.usuarios WHERE id = $1 AND activo = true',
       [Number(payload.sub)]
     );
     const u = rows[0];

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, ETAPA_LABEL, colegasDe, leadDe, resumenDePersona } from '@/lib/leads';
-import { datosDeLead, listarEmbudos, nombresDeEmbudos } from '@/lib/embudos';
+import { datosDeLead, embudosDe, nombresDeEmbudos } from '@/lib/embudos';
 import { archivosDePersona, historialDe, oportunidadesDe, parecidosA, unidosA } from '@/lib/contactos';
 import { ENVIOS } from '@/lib/archivos-tipos';
 import { diaKey } from '@/lib/format';
@@ -42,14 +42,14 @@ function llegoPor(lead) {
 // Ficha completa de una persona. El id es el de una de sus oportunidades: la etapa y los datos del
 // pedido son de esa; el historial, los archivos y el próximo paso juntan todas.
 export default async function FichaContacto({ params, searchParams }) {
-  await requireEquipo();
-  const lead = await leadDe((await params).id);
+  const user = await requireEquipo();
+  const lead = await leadDe(user, (await params).id);
   if (!lead) notFound();
   const sp = await searchParams;
   const qs = new URLSearchParams(FILTROS.filter((k) => typeof sp[k] === 'string' && sp[k]).map((k) => [k, sp[k]])).toString();
   const nombres = await nombresDeEmbudos();
   const [datos, embudos, colegas, { tarea }, historial, archivos, oportunidades, parecidos, unidos] = await Promise.all([
-    datosDeLead(lead.id), listarEmbudos(), colegasDe(lead), resumenDePersona(lead), historialDe(lead, nombres),
+    datosDeLead(lead.id), embudosDe(user), colegasDe(lead), resumenDePersona(lead), historialDe(lead, nombres),
     archivosDePersona(lead), oportunidadesDe(lead), parecidosA(lead), unidosA(lead),
   ]);
   const dato = (clave) => datos.find((d) => d.clave === clave)?.valor;

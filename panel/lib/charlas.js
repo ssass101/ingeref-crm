@@ -2,6 +2,7 @@
 // que exporta un archivo 'use server' se puede llamar desde el navegador.
 
 import { pool } from './db';
+import { alcanceDe, sqlVe } from './acceso';
 
 export const autorDe = (user) => user.nombre || user.email;
 
@@ -20,10 +21,10 @@ export async function enTransaccion(fn) {
   }
 }
 
-export async function leadDeCharla(leadId) {
+export async function leadDeCharla(user, leadId) {
   const id = Number(leadId);
   if (!Number.isInteger(id) || id <= 0) return null;
-  const r = await pool.query('SELECT id, account_id, conversation_id, origen FROM hestia.leads WHERE id = $1', [id]);
+  const r = await pool.query(`SELECT l.id, l.account_id, l.conversation_id, l.origen FROM hestia.leads l WHERE l.id = $1 AND ${sqlVe(2)}`, [id, alcanceDe(user)]);
   const lead = r.rows[0];
   return lead && lead.origen !== 'manual' ? lead : null;
 }

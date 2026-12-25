@@ -19,7 +19,7 @@ export async function GET(req) {
 
   let chat = null;
   if (Number.isInteger(leadId) && leadId > 0) {
-    const lead = await leadDe(leadId);
+    const lead = await leadDe(user, leadId);
     if (lead && lead.origen !== 'manual') {
       await q('UPDATE hestia.leads SET leido_hasta = now() WHERE id = $1', [lead.id]);
       const [mensajes, estado] = await Promise.all([chatDe(lead, despues), estadoCharla(lead)]);
@@ -30,7 +30,7 @@ export async function GET(req) {
     linea: url.searchParams.get('linea') || '',
     asignado: url.searchParams.get('asignado') || '',
     canal: url.searchParams.get('canal') || '',
-    userId: user.id,
+    user,
   }), cuentasDeCharlas()]);
   const est = filas.length ? await estadosRespuesta(filas.map((l) => l.id)) : {};
   const lista = filas.map((l) => ({ ...l, sem: est[l.id] || null }));

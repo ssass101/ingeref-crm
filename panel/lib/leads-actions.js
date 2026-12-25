@@ -5,11 +5,15 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { pool, q } from './db';
 import { requireEquipo } from './auth';
+import { alcanceDe, puedeVer, sqlUsuarioVe, sqlVe, veEmbudo } from './acceso';
 import { esEtapa, estadoCharla, PAUSA_HORAS } from './leads';
 import { enviarTexto } from './mensajeria';
 import { autorDe, enTransaccion, leadDeCharla, ponerPausa } from './charlas';
 
-// El CRM lo usan la agencia y el equipo de Ingeref (cualquier usuario activo).
+// El CRM lo usan la agencia y el equipo de Ingeref. Cada acción revisa que el usuario pueda ver
+// ese contacto (acceso.js): no alcanza con que la pantalla no se lo muestre.
+
+const NO_ESTA = 'Ese contacto no existe o es de un embudo al que no tenés acceso.';
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const corto = (v, max) => str(v).slice(0, max) || null;
@@ -20,6 +24,7 @@ export async function moverEtapa(leadId, etapa, motivo = '') {
   const user = await requireEquipo();
   const id = Number(leadId);
   if (!Number.isInteger(id) || id <= 0 || !esEtapa(etapa)) return { error: 'Datos no válidos.' };
+  if (!(await puedeVer(user, id))) return { error: NO_ESTA };
   const motivoLimpio = etapa === 'perdido' ? corto(motivo, 200) : null;
   try {
     const cambio = await enTransaccion(async (cx) => {
@@ -67,6 +72,7 @@ export async function agregarNota(prev, formData) {
   const texto = str(formData.get('texto')).slice(0, 4000);
   if (!Number.isInteger(id) || id <= 0) return { error: 'Lead no válido.' };
   if (!texto) return { error: 'Escribí la nota.' };
+  if (!(await puedeVer(user, id))) return { error: NO_ESTA };
   try {
     const ok = await enTransaccion(async (cx) => {
       const r = await cx.query(
@@ -114,6 +120,7 @@ async function cambiosDelForm(formData) {
 
 const lineaDelForm = async (formData) =>
   (await q('SELECT id FROM hestia.embudos WHERE id = $1', [str(formData.get('linea'))]))[0]?.id ?? null;
+const OTRA_LINEA = 'No tenés acceso a esa línea de negocio.';
 
 async function ponerDatos(cx, leadId, cambios, user) {
   for (const { clave, valor } of cambios) {
@@ -132,10 +139,12 @@ export async function guardarDatosLead(prev, formData) {
   const user = await requireEquipo();
   const id = Number(formData.get('lead_id'));
   if (!Number.isInteger(id) || id <= 0) return { error: 'Lead no válido.' };
+  if (!(await puedeVer(user, id))) return { error: NO_ESTA };
   try {
     const { error, cambios } = await cambiosDelForm(formData);
     if (error) return { error };
     const linea = await lineaDelForm(formData);
+    if (!veEmbudo(user, linea)) return { error: OTRA_LINEA };
     const ok = await enTransaccion(async (cx) => {
       const r = await cx.query('SELECT linea FROM hestia.leads WHERE id = $1 FOR UPDATE', [id]);
       if (!r.rows[0]) return false;
@@ -145,6 +154,19 @@ export async function guardarDatosLead(prev, formData) {
           `INSERT INTO hestia.lead_eventos (lead_id, tipo, de, a, autor, usuario_id) VALUES ($1, 'linea', $2, $3, $4, $5)`,
           [id, r.rows[0].linea, linea, autorDe(user), user.id]
         );
+        // Quien lo atendía puede no entrar al embudo nuevo: queda sin asignar, no con alguien que no lo ve.
+        const suelto = await cx.query(
+          `UPDATE hestia.leads SET asignado_a = NULL
+            WHERE id = $1 AND asignado_a IN (SELECT id FROM hestia.usuarios WHERE NOT ${sqlUsuarioVe(2)}) RETURNING id`,
+          [id, linea]
+        );
+        if (suelto.rowCount) {
+          await cx.query(
+            `INSERT INTO hestia.lead_eventos (lead_id, tipo, detalle, autor, usuario_id)
+             VALUES ($1, 'asignado', 'Sin asignar: quien lo atendía no entra a esta línea de negocio', $2, $3)`,
+            [id, autorDe(user), user.id]
+          );
+        }
       }
       await ponerDatos(cx, id, cambios, user);
       await cx.query('UPDATE hestia.leads SET actualizado_en = now() WHERE id = $1', [id]);
@@ -164,6 +186,7 @@ export async function confirmarDato(leadId, clave, valor) {
   const user = await requireEquipo();
   const id = Number(leadId);
   if (!Number.isInteger(id) || id <= 0 || !str(valor)) return { error: 'Datos no válidos.' };
+  if (!(await puedeVer(user, id))) return { error: NO_ESTA };
   try {
     await q("SELECT hestia.dato_poner($1, $2, $3, 'equipo', $4)", [id, str(clave), str(valor), autorDe(user)]);
   } catch (err) {
@@ -186,6 +209,7 @@ export async function crearLeadManual(prev, formData) {
       return { error: 'Cargá al menos nombre, teléfono o empresa.' };
     }
     const linea = await lineaDelForm(formData);
+    if (!veEmbudo(user, linea)) return { error: OTRA_LINEA };
     const tel = cambios.find((c) => c.clave === 'telefono')?.valor || null;
     id = await enTransaccion(async (cx) => {
       const r = await cx.query(
@@ -220,15 +244,23 @@ export async function crearOportunidad(prev, formData) {
   const necesidad = corto(formData.get('necesidad'), 500);
   if (!Number.isInteger(id) || id <= 0) return { error: 'Lead no válido.' };
   if (!necesidad) return { error: 'Escribí qué necesita esta vez.' };
+  if (!(await puedeVer(user, id))) return { error: NO_ESTA };
   let nuevo;
   try {
     const linea = await lineaDelForm(formData);
     if (!linea) return { error: 'Elegí la línea de negocio.' };
+    if (!veEmbudo(user, linea)) return { error: OTRA_LINEA };
     nuevo = await enTransaccion(async (cx) => {
       const { rows: [l] } = await cx.query('SELECT account_id, conversation_id, contacto_id, origen, leido_hasta FROM hestia.leads WHERE id = $1 FOR UPDATE', [id]);
       if (!l) return null;
       const conv = l.origen === 'manual' ? 'manual-' + randomUUID() : l.conversation_id;
       await cx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${l.account_id}/${conv}`]);
+      // La charla puede estar en curso en un embudo que este usuario no ve: no se la saca a ese equipo.
+      const ajena = await cx.query(
+        `SELECT 1 FROM hestia.leads l WHERE l.account_id = $1 AND l.conversation_id = $2 AND l.vigente AND NOT ${sqlVe(3)}`,
+        [l.account_id, conv, alcanceDe(user)]
+      );
+      if (ajena.rowCount) return 'ajena';
       await cx.query('UPDATE hestia.leads SET vigente = false WHERE account_id = $1 AND conversation_id = $2 AND vigente', [l.account_id, conv]);
       const r = await cx.query(
         `INSERT INTO hestia.leads (account_id, conversation_id, contacto_id, linea, origen, asignado_a, leido_hasta, desde_mensaje)
@@ -246,6 +278,7 @@ export async function crearOportunidad(prev, formData) {
       return r.rows[0].id;
     });
     if (!nuevo) return { error: 'Ese lead ya no existe.' };
+    if (nuevo === 'ajena') return { error: 'Esta charla está en curso en otro embudo. Pedile a la agencia que cargue la oportunidad.' };
   } catch (err) {
     console.error('[panel] nueva oportunidad:', err.message);
     return { error: 'No se pudo crear la oportunidad.' };
@@ -260,11 +293,16 @@ export async function asignarLead(prev, formData) {
   const id = Number(formData.get('lead_id'));
   const a = Number(formData.get('asignado_a')) || null;
   if (!Number.isInteger(id) || id <= 0) return { error: 'Lead no válido.' };
+  if (!(await puedeVer(user, id))) return { error: NO_ESTA };
   try {
     const r = await enTransaccion(async (cx) => {
       if (a) {
-        const u = await cx.query('SELECT coalesce(nombre, email) AS n FROM hestia.usuarios WHERE id = $1 AND activo', [a]);
-        if (!u.rows[0]) return { error: 'Ese usuario no está activo.' };
+        const u = await cx.query(
+          `SELECT 1 FROM hestia.usuarios WHERE id = $1 AND activo AND (rol = 'admin' OR embudos IS NULL
+              OR (SELECT coalesce(l.linea = ANY (embudos), true) FROM hestia.leads l WHERE l.id = $2))`,
+          [a, id]
+        );
+        if (!u.rows[0]) return { error: 'Ese usuario no está activo o no entra a este embudo.' };
       }
       const prevRow = await cx.query('SELECT asignado_a FROM hestia.leads WHERE id = $1 FOR UPDATE', [id]);
       if (!prevRow.rows[0]) return { error: 'Ese lead ya no existe.' };
@@ -297,7 +335,7 @@ export async function asignarLead(prev, formData) {
 // al agente PAUSA_HORAS en esa charla (si ya estaba pausado por mas tiempo, lo respeta).
 export async function enviarMensaje(leadId, texto) {
   const user = await requireEquipo();
-  const lead = await leadDeCharla(leadId);
+  const lead = await leadDeCharla(user, leadId);
   if (!lead) return { error: 'Esta charla no existe o fue cargada a mano.' };
   const limpio = str(texto).slice(0, lead.origen === 'instagram' ? 1000 : 4096);
   if (!limpio) return { error: 'Escribí un mensaje.' };
@@ -335,7 +373,7 @@ export async function enviarMensaje(leadId, texto) {
 // Pausa manual: horas = numero, o null para "hasta que la retome".
 export async function pausarAgente(leadId, horas) {
   const user = await requireEquipo();
-  const lead = await leadDeCharla(leadId);
+  const lead = await leadDeCharla(user, leadId);
   if (!lead) return { error: 'Esta charla no existe o fue cargada a mano.' };
   const h = horas == null ? null : Math.min(Math.max(parseInt(horas, 10) || PAUSA_HORAS, 1), 24 * 30);
   await ponerPausa(lead, h, 'manual', user);
@@ -343,8 +381,8 @@ export async function pausarAgente(leadId, horas) {
 }
 
 export async function retomarAgente(leadId) {
-  await requireEquipo();
-  const lead = await leadDeCharla(leadId);
+  const user = await requireEquipo();
+  const lead = await leadDeCharla(user, leadId);
   if (!lead) return { error: 'Esta charla no existe o fue cargada a mano.' };
   await pool.query('DELETE FROM hestia.conversacion_pausa WHERE account_id = $1 AND conversation_id = $2', [lead.account_id, lead.conversation_id]);
   return { ok: true };
@@ -360,6 +398,7 @@ export async function crearTarea(prev, formData) {
   const vence = str(formData.get('vence'));
   if (!Number.isInteger(leadId) || leadId <= 0) return { error: 'Lead no válido.' };
   if (!texto) return { error: 'Escribí qué hay que hacer.' };
+  if (!(await puedeVer(user, leadId))) return { error: NO_ESTA };
   if (!FECHA.test(vence) || Number.isNaN(Date.parse(vence))) return { error: 'Elegí una fecha.' };
   try {
     const r = await pool.query(
@@ -385,10 +424,15 @@ export async function crearTarea(prev, formData) {
 
 // Marca una tarea como hecha (o la vuelve a abrir).
 export async function completarTarea(tareaId, hecha = true) {
-  await requireEquipo();
+  const user = await requireEquipo();
   const id = Number(tareaId);
   if (!Number.isInteger(id) || id <= 0) return { error: 'Tarea no válida.' };
-  await pool.query('UPDATE hestia.lead_tareas SET hecha_en = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1', [id, Boolean(hecha)]);
+  const r = await pool.query(
+    `UPDATE hestia.lead_tareas t SET hecha_en = CASE WHEN $2 THEN now() ELSE NULL END
+       FROM hestia.leads l WHERE t.id = $1 AND l.id = t.lead_id AND ${sqlVe(3)}`,
+    [id, Boolean(hecha), alcanceDe(user)]
+  );
+  if (!r.rowCount) return { error: 'Esa tarea ya no existe.' };
   revalidatePath('/ventas/bandeja');
   revalidatePath('/ventas/contactos', 'layout');
   revalidatePath('/ventas/tareas');

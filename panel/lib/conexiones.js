@@ -94,22 +94,26 @@ async function estadoDe(c) {
 // sabe Meta: si todavía no se consultó se lo espera un momento, y si no llega va solo el nombre
 // (la bandeja lo pide de nuevo cada pocos segundos).
 export async function cuentasDeCharlas() {
-  const filas = await q('SELECT account_id, canal, nombre, usuario, waba_id, page_id, activa FROM hestia.cuentas');
+  const filas = await q('SELECT account_id, canal, perfil, nombre, usuario, waba_id, page_id, activa FROM hestia.cuentas');
   const faltan = filas.filter((c) => !numeros.has(c.account_id));
   if (faltan.length) {
     await Promise.race([Promise.all(faltan.map(estadoDe)), new Promise((r) => { setTimeout(r, 1500); })]);
   }
   return Object.fromEntries(filas.map((c) => [c.account_id, {
     canal: c.canal,
+    perfil: c.perfil,
     // El canal ya se ve en el logo: «WhatsApp empresas» queda «Empresas».
     nombre: (c.nombre || '').replace(/^(whatsapp|instagram)\s+/i, '').replace(/^./, (x) => x.toUpperCase()),
     numero: numeros.get(c.account_id) || c.usuario || '',
   }]));
 }
 
-// { idEmbudo: [cuenta] } de los embudos dados. Un número atiende a todos los embudos de su
-// agente; El Instagram del agente de empresas también recibe
-// consultas de hogares: las reparte por lo que dice la charla (ver TRIAGE_INSTAGRAM en prompts.js).
+// ¿Esta cuenta atiende a este embudo? Un número atiende a todos los embudos de su agente; el
+// Instagram del agente de empresas también recibe consultas de hogares: las reparte por lo que
+// dice la charla (ver TRIAGE_INSTAGRAM en prompts.js).
+export const atiende = (c, e) => c.perfil === e.perfil || (c.canal === 'instagram' && c.perfil === 'b2b' && e.perfil === 'b2c');
+
+// { idEmbudo: [cuenta] } de los embudos dados.
 export async function conexionesDe(embudos) {
   const filas = await q(
     `SELECT c.account_id, c.canal, c.perfil, c.nombre, c.usuario, c.waba_id, c.page_id, c.activa,
@@ -118,7 +122,6 @@ export async function conexionesDe(embudos) {
        FROM hestia.cuentas c ORDER BY c.canal DESC, c.creada_en, c.account_id`
   );
   const cuentas = await Promise.all(filas.map(async (c) => ({ ...c, ...(await estadoDe(c)) })));
-  const atiende = (c, e) => c.perfil === e.perfil || (c.canal === 'instagram' && c.perfil === 'b2b' && e.perfil === 'b2c');
   return Object.fromEntries(embudos.map((e) => [e.id, cuentas.filter((c) => atiende(c, e)).map((c) => ({
     id: c.account_id,
     canal: c.canal,

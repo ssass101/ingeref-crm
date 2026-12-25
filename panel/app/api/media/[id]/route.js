@@ -1,5 +1,6 @@
 import { getUser, falta2fa } from '@/lib/auth';
 import { q } from '@/lib/db';
+import { alcanceDe, sqlVe } from '@/lib/acceso';
 import { abrirEnMeta } from '@/lib/archivos';
 
 export const dynamic = 'force-dynamic';
@@ -29,8 +30,10 @@ export async function GET(req, { params }) {
   const [m] = await q(
     `SELECT m.canal, m.direccion, m.media_id, m.media_mime, m.media_nombre, a.mime, a.datos
        FROM hestia.mensajes m LEFT JOIN hestia.archivos a ON a.mensaje_id = m.id
-      WHERE m.id = $1 AND m.media_id <> ''`,
-    [id]
+      WHERE m.id = $1 AND m.media_id <> ''
+        AND EXISTS (SELECT 1 FROM hestia.leads l
+                     WHERE l.account_id = m.account_id AND l.conversation_id = m.conversation_id AND ${sqlVe(2)})`,
+    [id, alcanceDe(user)]
   );
   if (!m) return new Response('No encontrado', { status: 404 });
   const descargar = new URL(req.url).searchParams.has('descargar');
