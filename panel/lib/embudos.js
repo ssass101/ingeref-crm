@@ -46,9 +46,9 @@ export async function camposPorEmbudo() {
 }
 
 // Los datos de una oportunidad (con los de su contacto y su empresa), solo los prendidos en su
-// embudo, con su valor y de dónde salió.
-export async function datosDeLead(leadId) {
-  return q(
+// embudo, con su valor y de dónde salió. `correr` permite leer dentro de una transacción.
+export async function datosDeLead(leadId, correr = q) {
+  return correr(
     `SELECT ${COLS}, a.modo,
             CASE c.ambito WHEN 'contacto' THEN ct.datos WHEN 'empresa' THEN e.datos ELSE l.datos END ->> c.clave AS valor,
             CASE WHEN c.ambito = 'contacto' OR c.clave = 'empresa' THEN ct.fuentes

@@ -5,6 +5,7 @@
 //   hestia.perfiles                    prompt y ajustes de cada agente (b2b, b2c y los que se creen)
 //   hestia.agente_entrada(...)         registra el mensaje del cliente y dice si responder
 //   hestia.agente_contexto(...)        prompt + ficha del lead + historial, para Claude
+//   hestia.agente_ajustes(...)         estilo, respuestas fijas y temas cargados en Administración > Agente
 //   hestia.agente_ultimo(...)          ¿este es el ultimo mensaje del cliente? (agrupado)
 //   hestia.agente_salida(...)          registra la respuesta, aplica marcas, agenda recontacto
 //   hestia.recontactos_vencidos()      toma los recontactos para mandar ahora
@@ -24,6 +25,13 @@ export async function migrarAgente(q) {
     actualizado_en timestamptz NOT NULL DEFAULT now()
   )`);
   await q('ALTER TABLE hestia.perfiles DROP CONSTRAINT IF EXISTS perfiles_perfil_check');
+  // Lo que se carga en Administración > Agente. editado_*: último cambio hecho desde esa pantalla.
+  await q(`ALTER TABLE hestia.perfiles
+    ADD COLUMN IF NOT EXISTS estilo jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS respuestas_fijas text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS temas_no_tratar text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS editado_en timestamptz,
+    ADD COLUMN IF NOT EXISTS editado_por text`);
   for (const p of PERFILES_INICIALES) {
     await q(
       `INSERT INTO hestia.perfiles (perfil, nombre, system_prompt, recontacto_horas)
@@ -36,10 +44,11 @@ export async function migrarAgente(q) {
       [p.perfil, p.system_prompt, PROMPTS_ANTERIORES]
     );
   }
-  // Conocimiento del agente de empresas: solo si nadie cargó nada todavía.
+  // Conocimiento del agente de empresas: solo si nadie cargó nada todavía
+  // (si lo vaciaron desde la pantalla, queda vacío).
   await q(
     `UPDATE hestia.perfiles SET informacion = $1, actualizado_en = now()
-      WHERE perfil = 'b2b' AND btrim(informacion) = ''`,
+      WHERE perfil = 'b2b' AND btrim(informacion) = '' AND editado_en IS NULL`,
     [INFORMACION_B2B]
   );
 
@@ -92,6 +101,21 @@ export async function migrarAgente(q) {
                           WHERE account_id = p_account AND conversation_id = p_conv
                             AND direccion = 'entrante' AND id > p_mensaje_id)
          AND NOT hestia.ventas_pausada(p_account, p_conv)
+    $fn$`);
+
+  // Lo cargado en Administración > Agente, para sumar al final del prompt. Sin nada cargado
+  // devuelve '' y el prompt queda igual.
+  await q(`CREATE OR REPLACE FUNCTION hestia.agente_ajustes(p_estilo jsonb, p_fijas text, p_temas text)
+    RETURNS text LANGUAGE sql IMMUTABLE AS $fn$
+      SELECT coalesce(E'\\n\\nCÓMO HABLÁS (manda sobre cualquier otra indicación de estilo que aparezca antes)\\n' || nullif(concat_ws(E'\\n',
+               '- Tono: ' || lower(nullif(p_estilo->>'tono', '')) || '.',
+               '- Trato: ' || CASE p_estilo->>'trato' WHEN 'Usted' THEN 'tratá siempre de usted.' WHEN 'Vos' THEN 'tratá siempre de vos.' END,
+               '- Emojis: ' || lower(nullif(p_estilo->>'emojis', '')) || '.',
+               '- Largo de las respuestas: ' || lower(nullif(p_estilo->>'largo', '')) || ', siempre sin markdown.'), ''), '')
+          || CASE WHEN btrim(p_fijas) <> ''
+                  THEN E'\\n\\nRESPUESTAS FIJAS (hechos confirmados: cuando pregunten por esto, respondé con estos datos tal cual, sin cambiarlos ni derivar)\\n' || p_fijas ELSE '' END
+          || CASE WHEN btrim(p_temas) <> ''
+                  THEN E'\\n\\nTEMAS QUE NO TRATÁS (si preguntan por esto, decí con amabilidad que lo ve una persona del equipo)\\n' || p_temas ELSE '' END
     $fn$`);
 
   // Contexto para Claude: prompt del perfil + informacion del negocio + lo que ya se sabe
@@ -183,7 +207,8 @@ export async function migrarAgente(q) {
                   || E'\\n\\n' || hestia.campos_prompt(v_lead.linea, v_perfil.perfil)
                   || CASE WHEN btrim(v_perfil.informacion) <> ''
                           THEN E'\\n\\nINFORMACIÓN DEL NEGOCIO (usala para responder; no inventes nada que no esté acá)\\n' || v_perfil.informacion
-                          ELSE E'\\n\\nINFORMACIÓN DEL NEGOCIO: todavía no está cargada. Ante preguntas puntuales (precios, zonas, plazos), decí que lo confirma el equipo.' END,
+                          ELSE E'\\n\\nINFORMACIÓN DEL NEGOCIO: todavía no está cargada. Ante preguntas puntuales (precios, zonas, plazos), decí que lo confirma el equipo.' END
+                  || hestia.agente_ajustes(v_perfil.estilo, v_perfil.respuestas_fijas, v_perfil.temas_no_tratar),
         'estado', E'LO QUE YA SABEMOS DE ESTE CONTACTO (no lo vuelvas a preguntar)\\n' || v_ficha
                   || CASE WHEN v_lead.etapa IN ('calificado', 'visita', 'presupuesto', 'ganado')
                           THEN E'\\nYa se le pasó al equipo: no vuelvas a marcar [[CALIFICADO]]. Respondé dudas simples y recordale que el equipo lo contacta.'
