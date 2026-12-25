@@ -16,7 +16,7 @@ const FIRMAS = {
 };
 
 export async function mandarArchivo(user, { leadId, tipo, detalle, texto, nombre, datos }) {
-  const lead = await leadDeCharla(leadId);
+  const lead = await leadDeCharla(user, leadId);
   if (!lead) return { error: 'Esta charla no existe o fue cargada a mano.' };
   if (!Object.hasOwn(ENVIOS, tipo)) return { error: 'Elegí si es un documento o un presupuesto.' };
   const limpio = nombre.replace(/[\x00-\x1f\x7f/\\]/g, '_').slice(-200);

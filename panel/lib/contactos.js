@@ -1,4 +1,5 @@
 import { q } from './db';
+import { sqlVe } from './acceso';
 import { ETAPA_LABEL, LEADS_DE_PERSONA, paramsPersona, textoEvento } from './leads';
 
 // Lo que necesita la ficha completa de un contacto: el historial de todas sus charlas y
@@ -36,13 +37,13 @@ export async function parecidosA(lead) {
     `SELECT DISTINCT ON (c.id) c.id AS contacto_id, l.id AS lead_id, ${CONTACTO_CANAL} AS canal,
             c.datos->>'nombre' AS nombre, lower(c.datos->>'email') AS email, lower(yo.datos->>'email') AS mi_email
        FROM hestia.contactos yo, hestia.contactos c JOIN hestia.leads l ON l.contacto_id = c.id
-      WHERE yo.id = $1 AND c.id <> yo.id
+      WHERE yo.id = $1 AND c.id <> yo.id AND ${sqlVe(2)}
         AND (hestia.tel_clave(c.datos->>'telefono') IS NULL OR hestia.tel_clave(yo.datos->>'telefono') IS NULL)
         AND NOT EXISTS (SELECT 1 FROM hestia.contactos_repetidos r
                          WHERE r.decision = 'distintos' AND r.deshecho_en IS NULL
                            AND ((r.contacto_id = yo.id AND r.otro_id = c.id) OR (r.contacto_id = c.id AND r.otro_id = yo.id)))
       ORDER BY c.id, l.id DESC`,
-    [lead.contacto_id]
+    [lead.contacto_id, lead.alcance]
   );
   return filas
     .filter((f) => (f.email && f.email === f.mi_email) || nombresParecidos(f.nombre, lead.nombre))
@@ -56,8 +57,9 @@ export async function unidosA(lead) {
     `SELECT r.id, coalesce(o.datos->>'nombre', 'Sin nombre') AS nombre,
             (SELECT ${CONTACTO_CANAL} FROM hestia.leads l WHERE l.id = ANY(r.leads) ORDER BY l.id DESC LIMIT 1) AS canal
        FROM hestia.contactos_repetidos r JOIN hestia.contactos o ON o.id = r.otro_id
-      WHERE r.contacto_id = $1 AND r.decision = 'unidos' AND r.deshecho_en IS NULL ORDER BY r.id`,
-    [lead.contacto_id]
+      WHERE r.contacto_id = $1 AND r.decision = 'unidos' AND r.deshecho_en IS NULL
+        AND EXISTS (SELECT 1 FROM hestia.leads l WHERE l.id = ANY(r.leads) AND ${sqlVe(2)}) ORDER BY r.id`,
+    [lead.contacto_id, lead.alcance]
   );
 }
 

@@ -1,34 +1,29 @@
 'use client';
 
-import { useActionState } from 'react';
-import { crearUsuario, cambiarPassword, guardarLineasUsuario } from '@/lib/actions';
+import { startTransition, useActionState, useState } from 'react';
+import { crearUsuario, cambiarPassword, guardarAccesos } from '@/lib/actions';
 import Icono from '../../../Icono';
+import Accesos from './Accesos';
 
-function CasillasLineas({ embudos, marcadas = [] }) {
-  return (
-    <div className="casillas">
-      {embudos.map((e) => (
-        <label key={e.id}>
-          <input type="checkbox" name="lineas" value={e.id} defaultChecked={marcadas.includes(e.id)} />
-          <Icono nombre={e.id} size={14} />{e.nombre}
-        </label>
-      ))}
-    </div>
-  );
-}
+// Envía sin que React vacíe el formulario: si hay un error, lo escrito y lo tildado quedan.
+const enviar = (accion) => (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  startTransition(() => accion(fd));
+};
 
-export function NuevoUsuarioForm({ embudos }) {
-  const [state, action, pending] = useActionState(crearUsuario, null);
+function CamposNuevo({ embudos }) {
+  const [rol, setRol] = useState('equipo');
   return (
-    <form action={action} className="stack">
+    <>
       <div className="grid cols-2">
         <label>
           Email
-          <input name="email" type="email" required autoComplete="off" defaultValue={state?.values?.email ?? ''} />
+          <input name="email" type="email" required autoComplete="off" />
         </label>
         <label>
           Nombre
-          <input name="nombre" autoComplete="off" defaultValue={state?.values?.nombre ?? ''} />
+          <input name="nombre" autoComplete="off" />
         </label>
         <label>
           Contraseña inicial
@@ -37,18 +32,25 @@ export function NuevoUsuarioForm({ embudos }) {
         </label>
         <label>
           Rol
-          <select name="rol" defaultValue={state?.values?.rol ?? 'equipo'}>
+          <select name="rol" value={rol} onChange={(e) => setRol(e.target.value)}>
             <option value="equipo">Equipo Ingeref (ventas y técnicos)</option>
             <option value="admin">Agencia (administra todo)</option>
           </select>
         </label>
       </div>
-      <div>
-        <div className="hint" style={{ marginBottom: 6 }}>Recibe avisos por mail de:</div>
-        <CasillasLineas embudos={embudos} marcadas={state?.values?.lineas ?? []} />
-      </div>
-      {state?.error && <div className="msg-error">{state.error}</div>}
-      {state?.ok && <div className="msg-ok">{state.ok}</div>}
+      <Accesos embudos={embudos} rol={rol} ve={[]} />
+    </>
+  );
+}
+
+export function NuevoUsuarioForm({ embudos }) {
+  const [state, action, pending] = useActionState(crearUsuario, null);
+  return (
+    <form onSubmit={enviar(action)} className="stack">
+      {/* Al crear uno, los campos arrancan de nuevo. */}
+      <CamposNuevo key={state?.n || 0} embudos={embudos} />
+      {state?.error && <div className="msg-error" role="alert">{state.error}</div>}
+      {state?.ok && <div className="msg-ok" role="status">{state.ok}</div>}
       <div className="row">
         <button className="primary" disabled={pending}><Icono nombre="agregar" size={14} />{pending ? 'Creando…' : 'Crear usuario'}</button>
       </div>
@@ -56,17 +58,19 @@ export function NuevoUsuarioForm({ embudos }) {
   );
 }
 
-export function LineasForm({ id, lineas, embudos }) {
-  const [state, action, pending] = useActionState(guardarLineasUsuario, null);
+export function AccesosForm({ id, rol, embudos, ve, avisos }) {
+  const [state, action, pending] = useActionState(guardarAccesos, null);
+  const [cambio, setCambio] = useState(false);
   return (
-    <form action={action} className="stack" style={{ gap: 4 }}>
+    <form onSubmit={(e) => { enviar(action)(e); setCambio(false); }} onChange={() => setCambio(true)} className="stack" style={{ gap: 6 }}>
       <input type="hidden" name="id" value={id} />
-      <CasillasLineas embudos={embudos} marcadas={lineas} />
+      <Accesos embudos={embudos} rol={rol} ve={ve} avisos={avisos} />
       <div className="row">
-        <button className="small" disabled={pending}>Guardar</button>
-        {state?.ok && <span className="msg-ok">{state.ok}</span>}
-        {state?.error && <span className="msg-error">{state.error}</span>}
+        <button className={`small${cambio ? ' primary' : ''}`} disabled={pending}>{pending ? 'Guardando…' : 'Guardar'}</button>
+        {!cambio && state?.ok && <span className="msg-ok" role="status">{state.ok}</span>}
+        {!cambio && state?.error && <span className="msg-error" role="alert">{state.error}</span>}
       </div>
+      {!cambio && state?.aviso && <p className="ac-aviso" role="status"><Icono nombre="alerta" size={14} />{state.aviso}</p>}
     </form>
   );
 }

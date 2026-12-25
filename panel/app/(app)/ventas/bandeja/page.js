@@ -1,10 +1,11 @@
 import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
+import { alcanceDe, veEmbudo } from '@/lib/acceso';
 import { q } from '@/lib/db';
 import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, archivosDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables, textoEvento } from '@/lib/leads';
-import { listarEmbudos, nombresDeEmbudos, datosDeLead } from '@/lib/embudos';
-import { cuentasDeCharlas } from '@/lib/conexiones';
+import { embudosDe, nombresDeEmbudos, datosDeLead } from '@/lib/embudos';
+import { atiende, cuentasDeCharlas } from '@/lib/conexiones';
 import { mensajeriaConfigurada } from '@/lib/mensajeria';
 import { fmtFecha } from '@/lib/format';
 import { ENVIOS } from '@/lib/archivos-tipos';
@@ -149,33 +150,33 @@ export default async function BandejaPage({ searchParams }) {
   const user = await requireEquipo();
   const sp = await searchParams;
   const filtros = {};
-  const [embudos, nombres] = await Promise.all([listarEmbudos(), nombresDeEmbudos()]);
-  if (nombres[sp?.linea]) filtros.linea = sp.linea;
+  const [embudos, nombres] = await Promise.all([embudosDe(user), nombresDeEmbudos()]);
+  if (nombres[sp?.linea] && veEmbudo(user, sp.linea)) filtros.linea = sp.linea;
   if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
   if (sp?.canal) filtros.canal = String(sp.canal).slice(0, 40);
   const [filas, usuarios, cuentas] = await Promise.all([
-    listarBandeja({ ...filtros, userId: user.id }),
+    listarBandeja({ ...filtros, user }),
     usuariosAsignables(),
     cuentasDeCharlas(),
   ]);
   const est = filas.length ? await estadosRespuesta(filas.map((l) => l.id)) : {};
   const lista = filas.map((l) => ({ ...l, sem: est[l.id] || null }));
-  const canales = Object.entries(cuentas).map(([id, c]) => ({
+  const canales = Object.entries(cuentas).filter(([, c]) => !alcanceDe(user) || embudos.some((e) => atiende(c, e))).map(([id, c]) => ({
     value: id,
     label: [c.canal === 'instagram' ? 'Instagram' : 'WhatsApp', c.nombre, c.numero].filter(Boolean).join(' · '),
   }));
   const pedido = Number(sp?.lead) || lista[0]?.id || null;
-  const lead = pedido ? await leadDe(pedido) : null;
+  const lead = pedido ? await leadDe(user, pedido) : null;
   const conChat = lead && lead.origen !== 'manual';
 
-  let mensajes = [], estado = null, notas = [], eventos = [], tareas = [], otras = [], datos = [], colegas = [], archivos = [], capi = { eventos: [], conClid: false };
+  let mensajes = [], estado = null, notas = [], eventos = [], tareas = [], otras = [], datos = [], asignables = [], colegas = [], archivos = [], capi = { eventos: [], conClid: false };
   if (lead) {
     if (conChat) {
       await q('UPDATE hestia.leads SET leido_hasta = now() WHERE id = $1', [lead.id]);
       [mensajes, estado, capi, archivos] = await Promise.all([chatDe(lead), estadoCharla(lead), capiDe(lead), archivosDe(lead)]);
     }
-    [notas, eventos, tareas, otras, datos, colegas] = await Promise.all([
-      notasDe(lead.id), eventosDe(lead.id), tareasDe(lead.id), otrasOportunidades(lead), datosDeLead(lead.id), colegasDe(lead),
+    [notas, eventos, tareas, otras, datos, colegas, asignables] = await Promise.all([
+      notasDe(lead.id), eventosDe(lead.id), tareasDe(lead.id), otrasOportunidades(lead), datosDeLead(lead.id), colegasDe(lead), usuariosAsignables(lead),
     ]);
   }
   const dato = (clave) => datos.find((d) => d.clave === clave)?.valor;
@@ -191,6 +192,9 @@ export default async function BandejaPage({ searchParams }) {
         <ConexionTablero embudos={embudos} linea={filtros.linea} esAdmin={user.rol === 'admin'} />
       </Suspense>
 
+      {Number(sp?.lead) > 0 && !lead && (
+        <p className="aviso-em" role="status">Ese contacto no existe o es de una línea de negocio a la que no tenés acceso.</p>
+      )}
       <div className="bandeja">
         <Bandeja
           key={`${lead?.id || 0}-${filtros.linea || ''}-${filtros.asignado || ''}-${filtros.canal || ''}`}
@@ -227,7 +231,7 @@ export default async function BandejaPage({ searchParams }) {
                 <li><Canal canal={lead.origen === 'manual' ? 'manual' : lead.canal} size={14} conTexto /></li>
               </ul>
               <div className="d-tit"><Icono nombre="responsable" size={14} />Asignado a<Ayuda tema="la asignación" texto={AYUDA.asignado} /></div>
-              <FormAsignar key={`a-${lead.id}-${lead.asignado_a || 0}`} leadId={lead.id} asignado={lead.asignado_a} usuarios={usuarios} />
+              <FormAsignar key={`a-${lead.id}-${lead.asignado_a || 0}`} leadId={lead.id} asignado={lead.asignado_a} usuarios={asignables} />
               <div className="d-tit"><Icono nombre="embudo" size={14} />Etapa<Ayuda tema="la etapa" texto={`${ETAPA_LABEL[lead.etapa]}: ${AYUDA_ETAPA[lead.etapa]} ${AYUDA.etapa}`} /></div>
               <FormEtapa leadId={lead.id} etapa={lead.etapa} motivo={lead.motivo_perdida || ''} etapas={ETAPAS} montoConfirmado={datos.find((d) => d.clave === 'monto')?.fuente?.por === 'equipo'} />
               <p className="nota-meta" style={{ margin: '6px 0 0' }}>

@@ -14,12 +14,12 @@ const LLEGO = { manual: 'Cargado a mano', instagram: 'Escribió por Instagram', 
 
 // Resumen de una persona para mirarla sin salir de la lista: quién es, en qué está, qué sigue
 // y lo último que pasó. La etapa y el responsable son los de su oportunidad más reciente.
-export default async function Resumen({ id, nombres, qs }) {
-  const lead = await leadDe(id);
+export default async function Resumen({ user, id, nombres, qs }) {
+  const lead = await leadDe(user, id);
   if (!lead) return <p className="nota-meta">Ese contacto ya no existe.</p>;
   const ficha = `/ventas/contactos/${lead.id}${qs ? `?${qs}` : ''}`;
   const [datos, usuarios, otras, { tarea, eventos }, parecidos] = await Promise.all([
-    datosDeLead(lead.id), usuariosAsignables(), otrasOportunidades(lead), resumenDePersona(lead), parecidosA(lead),
+    datosDeLead(lead.id), usuariosAsignables(lead), otrasOportunidades(lead), resumenDePersona(lead), parecidosA(lead),
   ]);
   const dato = (clave) => datos.find((d) => d.clave === clave)?.valor;
   const nombre = lead.nombre || lead.telefono || 'Sin nombre';

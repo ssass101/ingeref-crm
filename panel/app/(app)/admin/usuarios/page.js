@@ -1,10 +1,11 @@
+import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { alternarUsuario, resetear2FA } from '@/lib/actions';
 import { ROL_LABEL } from '@/lib/auth';
 import { listarEmbudos } from '@/lib/embudos';
 import { fmtFecha } from '@/lib/format';
-import { NuevoUsuarioForm, CambiarPasswordForm, LineasForm } from './Forms';
+import { NuevoUsuarioForm, CambiarPasswordForm, AccesosForm } from './Forms';
 import Ayuda from '../../Ayuda';
 import Icono from '../../../Icono';
 import Encabezado from '../../Encabezado';
@@ -19,13 +20,15 @@ export default async function Usuarios() {
   const yo = await requireAdmin();
   const embudos = await listarEmbudos();
   const usuarios = await q(
-    `SELECT id, email, nombre, rol, activo, created_at, totp_enabled, avisos_lineas
+    `SELECT id, email, nombre, rol, activo, created_at, totp_enabled, embudos, avisos_lineas
        FROM hestia.usuarios ORDER BY rol, email`
   );
 
   return (
     <div className="vt">
-      <Encabezado icono="usuarios" titulo="Usuarios">Quién entra al CRM. El equipo de Ingeref ve todos los contactos; la agencia además administra usuarios y pausa los agentes. Los avisos por mail (contacto calificado, sin respuesta, resumen diario) le llegan a cada usuario según las líneas de negocio marcadas.</Encabezado>
+      <Encabezado icono="usuarios" titulo="Usuarios">
+        Quién entra al CRM y a qué embudos. Cada persona del equipo ve los contactos, charlas, tareas y archivos de los embudos que le marques, y los que todavía no tienen embudo. La lista sale de <Link href="/admin/embudos">Embudos y datos</Link>: si creás uno, aparece acá.
+      </Encabezado>
 
       <div className="card table-wrap" style={{ padding: 0 }}>
         <table className="tabla-usuarios">
@@ -33,7 +36,7 @@ export default async function Usuarios() {
             <tr>
               <Th icono="cuenta">Usuario</Th>
               <Th icono="usuarios">Rol<Ayuda tema="el rol" texto={AYUDA.rol} /></Th>
-              <Th icono="mail">Avisos de<Ayuda tema="la columna Avisos" texto={AYUDA.avisos} /></Th>
+              <Th icono="embudos">Embudos<Ayuda tema="los embudos de cada usuario" texto={AYUDA.accesos} /></Th>
               <Th icono="listo">Estado<Ayuda tema="la columna Estado" texto={AYUDA.estadoUsuario} /></Th>
               <Th icono="proximas">Alta</Th>
               <Th icono="escudo">2FA<Ayuda tema="la verificación en dos pasos" texto={AYUDA.dosPasos} /></Th>
@@ -53,7 +56,7 @@ export default async function Usuarios() {
                   </div>
                 </td>
                 <td><span className={`pastilla rol-${u.rol}`}><Icono nombre={u.rol === 'admin' ? 'escudo' : 'contactos'} size={13} />{ROL_LABEL[u.rol] || u.rol}</span></td>
-                <td><LineasForm id={u.id} lineas={u.avisos_lineas || []} embudos={embudos} /></td>
+                <td><AccesosForm id={u.id} rol={u.rol} embudos={embudos} ve={u.embudos} avisos={u.avisos_lineas || []} /></td>
                 <td>
                   {u.activo ? <span className="badge ok">Activo</span> : <span className="badge">Inactivo</span>}
                   {u.id !== yo.id && (

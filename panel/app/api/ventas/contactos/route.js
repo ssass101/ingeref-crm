@@ -19,7 +19,7 @@ export async function GET(req) {
   }
   const sp = new URL(req.url).searchParams;
   const filtros = Object.fromEntries(['q', 'etapa', 'origen', 'campana', 'linea', 'dato'].map((k) => [k, sp.get(k) || '']));
-  const [filas, nombres, campos] = await Promise.all([listarContactos(filtros), nombresDeEmbudos(), camposEnUso()]);
+  const [filas, nombres, campos] = await Promise.all([listarContactos({ ...filtros, user }), nombresDeEmbudos(), camposEnUso(user)]);
   // Una columna por dato prendido en algún embudo, incluidos los campos propios.
   const cab = [...campos.map((c) => c.nombre), 'Línea de negocio', 'Etapa', 'Origen', 'Campaña', 'Conjunto', 'Anuncio', 'Id anuncio', 'Alta', 'Último contacto', 'Oportunidades', 'Tareas pendientes'].map(celda);
   const valor = (c, campo) => (campo.clave === 'nombre' ? c.nombre : campo.clave === 'empresa' ? c.empresa

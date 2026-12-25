@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS } from '@/lib/leads';
-import { listarEmbudos, camposPorEmbudo } from '@/lib/embudos';
+import { embudosDe, camposPorEmbudo } from '@/lib/embudos';
 import { FormNuevoLead } from '../Datos';
 import Encabezado from '../../Encabezado';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NuevoLead() {
-  await requireEquipo();
-  const [embudos, campos] = await Promise.all([listarEmbudos(), camposPorEmbudo()]);
+  const user = await requireEquipo();
+  const [embudos, campos] = await Promise.all([embudosDe(user), camposPorEmbudo(user)]);
   return (
     <>
       <p style={{ margin: '0 0 8px' }}><Link href="/ventas">← Embudo</Link></p>

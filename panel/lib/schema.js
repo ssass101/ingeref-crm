@@ -26,6 +26,8 @@ export async function migrarBase(q) {
   )`);
   // Cuándo se le mostró el tutorial. NULL = todavía no lo vio: se abre solo al entrar.
   await q('ALTER TABLE hestia.usuarios ADD COLUMN IF NOT EXISTS tutorial_visto_en timestamptz');
+  // A qué embudos entra (ver acceso.js). NULL = a todos, también los que se creen después.
+  await q('ALTER TABLE hestia.usuarios ADD COLUMN IF NOT EXISTS embudos text[]');
   await q('CREATE UNIQUE INDEX IF NOT EXISTS usuarios_email_idx ON hestia.usuarios (lower(email))');
 
   await q(`CREATE TABLE IF NOT EXISTS hestia.password_resets (

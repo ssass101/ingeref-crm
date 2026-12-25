@@ -17,8 +17,8 @@ const GRUPOS = [
 
 // Tareas pendientes en tres columnas: lo vencido, lo de hoy y lo que viene en las próximas 2 semanas.
 export default async function Tareas() {
-  await requireEquipo();
-  const tareas = await listarTareas({ dias: 14 });
+  const user = await requireEquipo();
+  const tareas = await listarTareas({ dias: 14, user });
   return (
     <>
       <Encabezado

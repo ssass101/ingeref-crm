@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { ETAPAS, ETAPA_LABEL, listarContactos, campanasConLeads, resumenPorCampana } from '@/lib/leads';
 import { fmtFecha } from '@/lib/format';
-import { listarEmbudos, nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
+import { embudosDe, nombresDeEmbudos, camposEnUso } from '@/lib/embudos';
 import { estadosRespuesta } from '@/lib/alertas';
 import Semaforo from '../Semaforo';
 import Icono from '../../../Icono';
@@ -31,11 +31,11 @@ const Th = ({ icono, children }) => <th><span className="th-icono"><Icono nombre
 
 // Lista de contactos: una fila por persona (las oportunidades del mismo contacto o teléfono se juntan).
 export default async function Contactos({ searchParams }) {
-  await requireEquipo();
+  const user = await requireEquipo();
   const sp = await searchParams;
   const filtros = { q: sp.q || '', etapa: sp.etapa || '', origen: sp.origen || '', campana: sp.campana || '', linea: sp.linea || '', dato: sp.dato || '' };
   const [contactos, campanas, resumen, embudos, nombres, campos] = await Promise.all([
-    listarContactos(filtros), campanasConLeads(), resumenPorCampana(), listarEmbudos(), nombresDeEmbudos(), camposEnUso(),
+    listarContactos({ ...filtros, user }), campanasConLeads(user), resumenPorCampana({ user }), embudosDe(user), nombresDeEmbudos(), camposEnUso(user),
   ]);
   const listas = campos.filter((c) => c.tipo === 'lista');
   const usa = (clave) => campos.some((c) => c.clave === clave);
@@ -192,7 +192,7 @@ export default async function Contactos({ searchParams }) {
       {ver && (
         <PanelLado contacto={ver} cerrarHref={lista}>
           <Suspense key={ver} fallback={<p className="nota-meta" role="status">Buscando el contacto…</p>}>
-            <Resumen id={ver} nombres={nombres} qs={qs} />
+            <Resumen user={user} id={ver} nombres={nombres} qs={qs} />
           </Suspense>
         </PanelLado>
       )}

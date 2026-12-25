@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { q } from './db';
 import { createSession, destroySession, requireAdmin, requireUser, crearMfaPendiente, leerMfaPendiente, borrarMfaPendiente, exige2fa, ROLES } from './auth';
 import { listarEmbudos } from './embudos';
+import { sqlVe } from './acceso';
 import QRCode from 'qrcode';
 import { nuevoSecreto, verificarCodigo, uriOtpauth, cifrar, descifrar, generarCodigosRespaldo, hashRespaldo, normalizarRespaldo } from './totp';
 import { isBlocked, registerFailure, clearFailures, ipCliente } from './ratelimit';
@@ -119,43 +120,67 @@ export async function logout() {
 
 // ---------- Usuarios (solo admin) ----------
 
+// Lo que se marcó en Accesos.js: a qué embudos entra y de cuáles recibe avisos por mail (solo de
+// los que ve). embudos: null = a todos. Los embudos apagados no se muestran: conservan lo que tenían.
+async function leerAccesos(formData, rol, antes = {}) {
+  const todos = await listarEmbudos({ inactivos: true });
+  const apagados = todos.filter((e) => !e.activo).map((e) => e.id);
+  const elegidos = (campo, previos) => {
+    const marcados = formData.getAll(campo).map(str);
+    return todos.map((e) => e.id).filter((id) => (apagados.includes(id) ? previos?.includes(id) : marcados.includes(id)));
+  };
+  const embudos = rol === 'admin' || formData.get('todos') === '1' ? null : elegidos('embudos', antes.embudos);
+  const avisos = elegidos('avisos', antes.avisos_lineas).filter((id) => !embudos || embudos.includes(id));
+  if (embudos && !embudos.some((id) => !apagados.includes(id))) return { error: 'Elegí al menos un embudo al que pueda entrar.' };
+  return { embudos, avisos };
+}
+
 export async function crearUsuario(prev, formData) {
   await requireAdmin();
   const email = str(formData.get('email')).toLowerCase();
   const nombre = nullable(formData.get('nombre'));
   const password = typeof formData.get('password') === 'string' ? formData.get('password') : '';
   const rol = str(formData.get('rol'));
-  const ids = (await listarEmbudos({ inactivos: true })).map((e) => e.id);
-  const lineas = formData.getAll('lineas').map(str).filter((l) => ids.includes(l));
-  const values = { email, nombre: nombre ?? '', rol, lineas };
 
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Email inválido.', values };
-  if (password.length < 10) return { error: 'La contraseña debe tener al menos 10 caracteres.', values };
-  if (!ROLES.includes(rol)) return { error: 'Rol inválido.', values };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Email inválido.' };
+  if (password.length < 10) return { error: 'La contraseña debe tener al menos 10 caracteres.' };
+  if (!ROLES.includes(rol)) return { error: 'Rol inválido.' };
+  const { error, embudos, avisos } = await leerAccesos(formData, rol);
+  if (error) return { error };
 
   const dup = await q('SELECT id FROM hestia.usuarios WHERE lower(email) = $1', [email]);
-  if (dup.length > 0) return { error: 'Ya existe un usuario con ese email.', values };
+  if (dup.length > 0) return { error: 'Ya existe un usuario con ese email.' };
 
   const hash = await bcrypt.hash(password, 12);
   await q(
-    `INSERT INTO hestia.usuarios (email, nombre, password_hash, rol, avisos_lineas, activo, created_at)
-     VALUES ($1, $2, $3, $4, $5, true, now())`,
-    [email, nombre, hash, rol, lineas]
+    `INSERT INTO hestia.usuarios (email, nombre, password_hash, rol, embudos, avisos_lineas, activo, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, true, now())`,
+    [email, nombre, hash, rol, embudos, avisos]
   );
   revalidatePath('/admin/usuarios');
-  return { ok: `Usuario ${email} creado.` };
+  return { ok: `Usuario ${email} creado.`, n: Date.now() };
 }
 
-// Lineas de las que el usuario recibe avisos por mail (calificado, sin respuesta, resumen).
-export async function guardarLineasUsuario(prev, formData) {
+// Rige desde el próximo clic del usuario: el acceso se lee en cada pedido (getUser).
+export async function guardarAccesos(prev, formData) {
   await requireAdmin();
   const id = Number(formData.get('id'));
-  if (!Number.isInteger(id)) return { error: 'Usuario inválido.' };
-  const ids = (await listarEmbudos({ inactivos: true })).map((e) => e.id);
-  const lineas = formData.getAll('lineas').map(str).filter((l) => ids.includes(l));
-  await q('UPDATE hestia.usuarios SET avisos_lineas = $1 WHERE id = $2', [lineas, id]);
+  const [u] = Number.isInteger(id) ? await q('SELECT rol, embudos, avisos_lineas FROM hestia.usuarios WHERE id = $1', [id]) : [];
+  if (!u) return { error: 'Ese usuario ya no existe.' };
+  const { error, embudos, avisos } = await leerAccesos(formData, u.rol, u);
+  if (error) return { error };
+  await q('UPDATE hestia.usuarios SET embudos = $1, avisos_lineas = $2 WHERE id = $3', [embudos, avisos, id]);
+  // Lo que atendía en un embudo que ya no ve sigue a su nombre: hay que pasárselo a otro.
+  const [{ n }] = await q(
+    `SELECT count(*)::int AS n FROM hestia.leads l
+      WHERE l.asignado_a = $1 AND l.vigente AND l.etapa NOT IN ('ganado', 'perdido') AND NOT ${sqlVe(2)}`,
+    [id, embudos]
+  );
   revalidatePath('/admin/usuarios');
-  return { ok: 'Guardado.' };
+  return {
+    ok: 'Guardado.',
+    aviso: n ? `Tiene ${n} ${n === 1 ? 'contacto asignado' : 'contactos asignados'} que ya no ve. ${n === 1 ? 'Reasignalo' : 'Reasignalos'} desde el Embudo.` : null,
+  };
 }
 
 export async function alternarUsuario(formData) {

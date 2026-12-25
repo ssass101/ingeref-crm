@@ -16,7 +16,7 @@ No comparte base, servidores ni configuración con Hestia.
 | Usuarios | admin / cliente (inmobiliaria) | `admin` (agencia, Canvas) / `equipo` (Ingeref) |
 | Embudo | Nuevo, Calificado, Demo, Prueba, Cliente, Perdido | Nuevo, Calificado, Visita o reunión, Presupuesto enviado, Ganado, Perdido |
 | Lead | inmobiliaria, asesores, Tokko | contacto, empresa y oportunidad por separado; los datos se eligen por embudo (ver abajo) |
-| Avisos por mail | un destinatario | cada usuario elige de qué líneas recibe |
+| Avisos por mail | un destinatario | se elige de qué embudos recibe cada usuario |
 | CAPI | vía Zernio | directo: QualifiedLead, Schedule (visita), Purchase (ganado) |
 | Fuera | — | landing, registro, Mercado Pago, demo, onboarding, Tokko, ingreso con Google, multi-cliente |
 
@@ -38,6 +38,18 @@ crear campos propios y sumar embudos. Las etapas son las mismas para todos.
 - El monto que leyó la IA es una estimación: a Meta se informa solo si lo cargó o confirmó el equipo.
 - Un embudo con agente nuevo crea su fila en `hestia.perfiles`. Para que conteste falta cargar su
   número en `hestia.cuentas` con ese `perfil`.
+
+## Acceso por embudo
+
+En **Administración > Usuarios** la agencia elige a qué embudos entra cada persona del equipo
+(`hestia.usuarios.embudos`; `NULL` = todos, también los que se creen después). La agencia ve todo.
+
+- La regla está en `panel/lib/acceso.js` y se aplica en el servidor: pantallas, acciones, rutas de
+  `/api`, exportación y avisos. Una consulta nueva de contactos tiene que usar `sqlVe` o `puedeVer`.
+- Un contacto **sin embudo** lo ve todo el equipo hasta que se clasifica.
+- Una persona con oportunidades en **varios embudos**: cada usuario ve solo las de los suyos. La
+  charla es una sola, así que quien ve alguna de sus oportunidades la lee entera.
+- El link `/r/<token>` de los avisos no pide login: quien ya recibió ese mail lo puede seguir abriendo.
 
 ## Archivos de las charlas
 

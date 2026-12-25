@@ -15,6 +15,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { q } from './db';
+import { alcanceDe, sqlUsuarioVe, sqlVe } from './acceso';
 import { enviarMail } from './mail';
 import { semaforo, dur } from './semaforo';
 export { dur };
@@ -28,12 +29,14 @@ const AR_MS = -3 * 3600e3; // Argentina, UTC-3 sin horario de verano
 const respaldo = () => (process.env.VENTAS_ALERTAS_MAIL || '').trim();
 const base = () => (process.env.APP_URL || '').replace(/\/+$/, '');
 
-// Mails a los que va un aviso de esta linea (null = todas las lineas). Lista separada por comas.
+// Mails a los que va un aviso de esta linea (null = sin definir: a todos los que reciben de
+// alguna). Solo a quien puede ver ese embudo. Lista separada por comas.
 async function destinosDe(linea) {
   const filas = await q(
     `SELECT DISTINCT email FROM hestia.usuarios
       WHERE activo AND cardinality(avisos_lineas) > 0
         AND ($1::text IS NULL OR $1::text = ANY (avisos_lineas))
+        AND ${sqlUsuarioVe(1)}
       ORDER BY email`,
     [linea || null]
   );
@@ -316,24 +319,43 @@ export function mailAlerta({ lead, alerta }) {
   return { subject, html, text };
 }
 
+// Un resumen por cada grupo de usuarios que ve los mismos embudos, con los números de esos embudos.
 async function mandarResumen(ahora) {
+  const usuarios = await q('SELECT email, rol, embudos FROM hestia.usuarios WHERE activo AND cardinality(avisos_lineas) > 0 ORDER BY email');
+  const grupos = new Map();
+  for (const u of usuarios) {
+    const alcance = alcanceDe(u);
+    const clave = JSON.stringify(alcance && [...alcance].sort());
+    if (!grupos.has(clave)) grupos.set(clave, { alcance, para: [] });
+    grupos.get(clave).para.push(u.email);
+  }
+  if (!grupos.size && respaldo()) grupos.set('', { alcance: null, para: [respaldo()] });
+  // Si falla uno, los demás salen igual.
+  for (const g of grupos.values()) {
+    try { await resumenPara(ahora, g); } catch (err) { console.error('[panel] resumen de ventas:', err.message); }
+  }
+}
+
+async function resumenPara(ahora, { alcance, para }) {
   const a = ar(ahora);
   const inicio = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate()) - AR_MS);
   const [r] = await q(
     `SELECT
-       (SELECT count(*)::int FROM hestia.leads WHERE creado_en >= $1 AND origen <> 'manual') AS ingresaron,
-       (SELECT count(DISTINCT e.lead_id)::int FROM hestia.lead_eventos e
-          WHERE e.tipo = 'etapa' AND e.a = 'calificado' AND e.ts >= $1
+       (SELECT count(*)::int FROM hestia.leads l WHERE l.creado_en >= $1 AND l.origen <> 'manual' AND ${sqlVe(2)}) AS ingresaron,
+       (SELECT count(DISTINCT e.lead_id)::int FROM hestia.lead_eventos e JOIN hestia.leads l ON l.id = e.lead_id
+          WHERE e.tipo = 'etapa' AND e.a = 'calificado' AND e.ts >= $1 AND ${sqlVe(2)}
             AND NOT EXISTS (SELECT 1 FROM hestia.lead_eventos c
                              WHERE c.lead_id = e.lead_id AND c.tipo = 'etapa' AND c.a = 'perdido'
                                AND c.detalle IN ('Insulto', 'No es cliente') AND c.autor = 'agente')) AS calificaron,
-       (SELECT count(DISTINCT lead_id)::int FROM hestia.lead_eventos WHERE tipo = 'etapa' AND a IN ('visita', 'presupuesto', 'ganado') AND ts >= $1) AS avanzaron,
-       (SELECT count(*)::int FROM hestia.lead_tareas WHERE hecha_en IS NULL
-           AND vence <= ((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1)) AS tareas`,
-    [inicio]
+       (SELECT count(DISTINCT e.lead_id)::int FROM hestia.lead_eventos e JOIN hestia.leads l ON l.id = e.lead_id
+          WHERE e.tipo = 'etapa' AND e.a IN ('visita', 'presupuesto', 'ganado') AND e.ts >= $1 AND ${sqlVe(2)}) AS avanzaron,
+       (SELECT count(*)::int FROM hestia.lead_tareas t JOIN hestia.leads l ON l.id = t.lead_id WHERE t.hecha_en IS NULL AND ${sqlVe(2)}
+           AND t.vence <= ((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1)) AS tareas`,
+    [inicio, alcance]
   );
   const est = await estadosRespuesta(null);
-  const vals = Object.values(est);
+  const suyos = new Set((await q(`SELECT l.id FROM hestia.leads l WHERE ${sqlVe(1)}`, [alcance])).map((l) => String(l.id)));
+  const vals = Object.entries(est).filter(([id]) => suyos.has(id)).map(([, s]) => s);
   const pendientes = vals.filter((s) => s.estado === 'avisado' || s.estado === 'esperando').length;
   const demoras = vals.filter((s) => s.demora != null && s.ts && new Date(s.ts) >= inicio).map((s) => s.demora).sort((x, y) => x - y);
   const mediana = demoras.length ? dur(demoras[Math.floor(demoras.length / 2)]) : null;
@@ -356,7 +378,5 @@ async function mandarResumen(ahora) {
     `</table>` +
     `<p style="text-align:center;margin:18px 0 0"><a href="${esc(base())}/ventas" style="color:#1f4fd8;font-size:14px">Abrir el embudo</a></p></div>`;
   const text = `${subject}\n\n${filas.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${base()}/ventas\n`;
-  const para = await destinosDe(null);
-  if (!para) return;
-  await enviarMail({ to: para.split(', '), subject, html, text });
+  await enviarMail({ to: para, subject, html, text });
 }

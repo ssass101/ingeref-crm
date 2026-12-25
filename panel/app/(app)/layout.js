@@ -33,7 +33,7 @@ export default async function AppLayout({ children }) {
   const pausaGlobal = await getPausaGlobal();
   const fmt = (d) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   // Aviso de tareas para hoy o vencidas (si falla, el menu sigue andando).
-  const tareasHoy = await contarTareasHoy().catch(() => 0);
+  const tareasHoy = await contarTareasHoy(user).catch(() => 0);
 
   const verTutorial = await tutorialPendiente(user.id);
 

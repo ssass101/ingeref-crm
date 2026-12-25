@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
+import { veEmbudo } from '@/lib/acceso';
 import { ETAPAS, QUIETO_HORAS, NUEVOS_VISIBLES_DIAS, listarLeads, contarNuevosViejos, usuariosAsignables } from '@/lib/leads';
-import { listarEmbudos, nombresDeEmbudos } from '@/lib/embudos';
+import { embudosDe, nombresDeEmbudos } from '@/lib/embudos';
 import Icono from '../../Icono';
 import Encabezado from '../Encabezado';
 import { ConexionTablero, Buscando } from '../Conexion';
@@ -17,12 +18,12 @@ export default async function Ventas({ searchParams }) {
   const sp = await searchParams;
   const todos = sp.todos === '1';
   const filtros = {};
-  const [embudos, nombres] = await Promise.all([listarEmbudos(), nombresDeEmbudos()]);
-  if (nombres[sp?.linea]) filtros.linea = sp.linea;
+  const [embudos, nombres] = await Promise.all([embudosDe(user), nombresDeEmbudos()]);
+  if (nombres[sp?.linea] && veEmbudo(user, sp.linea)) filtros.linea = sp.linea;
   if (sp?.asignado) filtros.asignado = String(sp.asignado).slice(0, 10);
   const [leads, viejos, usuarios] = await Promise.all([
-    listarLeads({ verNuevosViejos: todos, ...filtros, userId: user.id }),
-    todos ? Promise.resolve(0) : contarNuevosViejos(),
+    listarLeads({ verNuevosViejos: todos, ...filtros, user }),
+    todos ? Promise.resolve(0) : contarNuevosViejos(user),
     usuariosAsignables(),
   ]);
 
@@ -54,7 +55,7 @@ export default async function Ventas({ searchParams }) {
         titulo="Embudo"
         acciones={<Link href="/ventas/nuevo" className="btn small primary" data-ayuda={AYUDA.cargarContacto}><Icono nombre="mas" size={14} />Cargar contacto</Link>}
       >
-        Contactos de todas las líneas de negocio. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
+        Los contactos de tus líneas de negocio, por etapa. Arrastrá una tarjeta para cambiarla de etapa, o abrila para ver la charla y dejar notas.
       </Encabezado>
       <Tablero etapas={ETAPAS} tarjetas={tarjetas} filtros={filtros} usuarios={usuarios} embudos={embudos}>
         <Suspense key={filtros.linea || ''} fallback={<Buscando />}>

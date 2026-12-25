@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireEquipo } from './auth';
+import { alcanceDe, sqlVe } from './acceso';
 import { autorDe, enTransaccion } from './charlas';
 import { leadDe } from './leads';
 import { parecidosA } from './contactos';
@@ -20,7 +21,7 @@ export async function resolverRepetido(leadId, otroId, decision) {
   const user = await requireEquipo();
   if (!['unidos', 'distintos'].includes(decision)) return { error: 'Datos no válidos.' };
   try {
-    const lead = await leadDe(entero(leadId));
+    const lead = await leadDe(user, entero(leadId));
     const otro = lead && (await parecidosA(lead)).find((x) => x.contacto_id === entero(otroId));
     if (!otro) return { error: 'Ese contacto cambió. Recargá la página.' };
     const r = await enTransaccion(async (cx) => {
@@ -76,6 +77,13 @@ export async function deshacerRepetido(id) {
     const ok = await enTransaccion(async (cx) => {
       const { rows: [r] } = await cx.query('SELECT * FROM hestia.contactos_repetidos WHERE id = $1 AND deshecho_en IS NULL FOR UPDATE', [Number(id)]);
       if (!r) return false;
+      // Tiene que ver alguna oportunidad de cada uno de los dos contactos.
+      const { rows: [ve] } = await cx.query(
+        `SELECT EXISTS (SELECT 1 FROM hestia.leads l WHERE l.contacto_id = $1 AND ${sqlVe(4)})
+            AND EXISTS (SELECT 1 FROM hestia.leads l WHERE (l.contacto_id = $2 OR l.id = ANY($3)) AND ${sqlVe(4)}) AS ok`,
+        [r.contacto_id, r.otro_id, r.leads, alcanceDe(user)]
+      );
+      if (!ve.ok) return false;
       await cx.query('UPDATE hestia.contactos_repetidos SET deshecho_en = now() WHERE id = $1', [r.id]);
       if (r.decision === 'distintos') return true;
       // Vuelven sus oportunidades y las que se hayan abierto después en esas mismas charlas.
