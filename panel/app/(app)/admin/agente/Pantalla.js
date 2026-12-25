@@ -84,7 +84,7 @@ export default function Pantalla({ perfil, inicial, agentes, cambio, prueba }) {
               {area('informacion', 14, 'Todavía no hay nada cargado: ante cualquier pregunta puntual, el agente dice que lo confirma el equipo.')}
             </label>
             <label>Respuestas fijas <span className="hint">Datos que tiene que decir siempre igual. Uno por renglón</span>
-              {area('respuestas_fijas', 3, 'Ej.: Los planos y pliegos se mandan a info@ingeref.com.ar.')}
+              {area('respuestas_fijas', 3, 'Ej.: El horario de atención es de lunes a viernes de 9 a 18 h.')}
             </label>
             <label>Temas que no trata <span className="hint">Si preguntan por esto, lo deriva al equipo</span>
               {area('temas_no_tratar', 2, 'Ej.: descuentos, reclamos de obra')}
