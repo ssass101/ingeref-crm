@@ -52,6 +52,7 @@ export default async function AppLayout({ children }) {
               <div className="side-label">Administración</div>
               <NavLink href="/admin/usuarios" tour="usuarios" icono="usuarios" ayuda={AYUDA.usuarios}>Usuarios</NavLink>
               <NavLink href="/admin/embudos" tour="embudos" icono="embudos" ayuda={AYUDA.embudos}>Embudos y datos</NavLink>
+              <NavLink href="/admin/agente" tour="agente" icono="agente" ayuda={AYUDA.pantallaAgente}>Agente</NavLink>
             </>
           )}
         </nav>

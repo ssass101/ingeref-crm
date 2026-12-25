@@ -10,6 +10,7 @@ export const AYUDA = {
   tareas: 'Lo que quedó agendado con cada contacto: llamar, visitar, mandar un presupuesto. El número rojo cuenta las de hoy y las vencidas.',
   usuarios: 'Quién puede entrar al CRM, con qué permisos y de qué líneas de negocio recibe avisos por mail. Solo lo ve la agencia.',
   embudos: 'Qué datos se piden en cada línea de negocio y quién los completa. También se crean campos propios y embudos nuevos. Solo lo ve la agencia.',
+  pantallaAgente: 'Cómo habla el agente, qué sabe del negocio y un chat para probarlo sin WhatsApp. Solo lo ve la agencia.',
   conexion: 'El WhatsApp o Instagram por donde entran las consultas de este embudo. El estado se le pregunta a Meta: verde, funciona; rojo, hay algo para arreglar; gris, todavía no hay ninguno o no se pudo comprobar.',
   pausarAgentes: 'Freno de emergencia: todos los agentes dejan de contestar en todas las charlas hasta que los reanudes. Para frenar una sola charla, usá los botones de esa charla.',
   tema: 'Claro u Oscuro lo dejan fijo. Auto copia lo que tenga configurado tu computadora o celular. Se guarda en este navegador.',
@@ -67,6 +68,11 @@ export const AYUDA = {
   // Embudos
   modoCampo: '«La IA lo pregunta»: el agente lo averigua en la charla. «Lo anota si aparece»: no lo pregunta, pero lo carga si alguien lo menciona. «Lo carga el equipo»: la IA no lo toca. «Apagado»: no se ve en la ficha; si tenía datos, se conservan.',
 
+  // Agente
+  estilo: '«Según las instrucciones» deja lo que dice el texto de Avanzado. Si elegís otra opción, manda la que elegiste.',
+  conocimiento: 'Es lo único que el agente puede afirmar del negocio. Si preguntan algo que no está, dice que lo confirma el equipo.',
+  probar: 'Contesta el mismo agente que atiende a los clientes, con lo que ves en pantalla, aunque no lo hayas guardado. No manda WhatsApp, no crea contactos ni avisa a nadie. Cada mensaje consume saldo de Claude, igual que uno real.',
+
   // Usuarios
   estadoUsuario: 'Un usuario inactivo no puede entrar al CRM. Sus notas y tareas no se borran.',
   cambiarClave: 'Le pone una contraseña nueva a ese usuario, de 10 caracteres o más. Pasásela por un canal seguro.',
@@ -97,6 +103,7 @@ export const PASOS_TUTORIAL = [
   { ancla: 'tareas', icono: 'tareas', titulo: 'Tareas', texto: 'Acá está lo que agendaste con cada contacto. Las de hoy y las vencidas aparecen primero.' },
   { ancla: 'usuarios', icono: 'usuarios', titulo: 'Usuarios', texto: 'Acá das de alta a la gente de Ingeref y elegís de qué líneas de negocio recibe avisos por mail. Esta sección la ve solo la agencia.' },
   { ancla: 'embudos', icono: 'embudos', titulo: 'Embudos y datos', texto: 'Elegís qué datos se piden en cada línea de negocio y si los pregunta la IA, los anota o los carga el equipo. También creás campos propios y embudos nuevos.' },
+  { ancla: 'agente', icono: 'agente', titulo: 'Agente', texto: 'Elegís cómo habla el agente, cargás lo que sabe del negocio y lo probás en un chat interno antes de guardar.' },
   { ancla: 'pausar', icono: 'pausar', titulo: 'Pausar agentes', texto: 'Si algo sale mal, este botón frena a todos los agentes al instante, en todas las charlas. Pide confirmación antes.' },
   { ancla: 'tema', icono: 'claro', titulo: 'Claro u oscuro', texto: 'Elegís cómo ver el CRM. En Auto copia lo que use tu computadora o celular.' },
   { ancla: 'tutorial', icono: 'tutorial', titulo: 'Listo', texto: 'Si te queda una duda, dejá el cursor sobre un botón o un título, o tocá el signo de pregunta, y aparece una explicación. Este recorrido lo volvés a ver desde acá.' },

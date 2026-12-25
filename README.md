@@ -50,7 +50,7 @@ crear campos propios y sumar embudos. Las etapas son las mismas para todos.
 | `APP_URL` | `https://crm.<dominio de Ingeref>` (links de los mails). |
 | `META_TOKEN` | Token de usuario del sistema del BM de Canvas con los activos de Ingeref. Permisos: `whatsapp_business_messaging`, `whatsapp_business_management`, `whatsapp_business_manage_events`, `pages_messaging`, `instagram_manage_messages`, `instagram_manage_events`, `ads_read`. |
 | `META_GRAPH_VERSION` | Opcional (por defecto `v24.0`). |
-| `ANTHROPIC_API_KEY` | La misma clave de Claude que usa n8n. La usa la lectura de charlas; sin ella queda apagada. |
+| `ANTHROPIC_API_KEY` | La misma clave de Claude que usa n8n. La usan la lectura de charlas y el chat de prueba del agente; sin ella quedan apagados. Si n8n define `ANTHROPIC_MODEL`, repetirlo en el panel. |
 | `EXTRACTOR_MODEL`, `EXTRACTOR=off` | Opcionales: modelo de la lectura de charlas (por defecto `claude-haiku-5-5`) y apagarla. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Avisos al equipo, desde el subdominio del CRM verificado en Resend. |
 | `VENTAS_ALERTAS_MAIL` | Respaldo si ningún usuario marcó líneas de aviso. |
@@ -95,12 +95,15 @@ suscripta a sus mensajes. Para comprobar esto último en Instagram, `META_TOKEN`
 Qué agente responde: cada número de WhatsApp tiene su perfil en `hestia.cuentas` (b2b, b2c o el de un embudo creado en el panel).
 Instagram es una sola bandeja: mientras el lead no tiene línea, el agente clasifica por contenido
 (CO2 y refrigeración van a empresas sin preguntar; solo pregunta en el caso gris); con la línea
-definida, atiende el prompt que corresponde. Los prompts se editan en `hestia.perfiles`
-(columnas `system_prompt` e `informacion`), sin tocar código.
+definida, atiende el prompt que corresponde. Tono, información y prompt se editan en
+**Administración > Agente** (tabla `hestia.perfiles`), sin tocar código. Ahí también hay un chat de
+prueba (`panel/lib/agente-prueba.js`): usa las mismas funciones de la base que n8n dentro de una
+transacción que siempre se deshace, así que no guarda nada ni manda mensajes. La lectura de marcas
+está repetida en `PROCESAR` (`n8n/generar.py`): si cambia una, cambiar la otra.
 
 Lo que el agente de empresas sabe de Ingeref, climatización, refrigeración, gases y normativa sale de
 `panel/lib/conocimiento.js`. Se carga en `informacion` solo si está vacía: una vez cargado, los
-cambios se hacen en la base.
+cambios se hacen en esa pantalla.
 
 Variables del servicio de n8n:
 
