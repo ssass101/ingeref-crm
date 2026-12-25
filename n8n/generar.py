@@ -117,18 +117,19 @@ for (const it of $input.all()) {
       const nombres = {};
       for (const c of v.contacts || []) { const n = (c.profile && c.profile.name) || ''; if (c.wa_id) nombres[c.wa_id] = n; if (c.user_id) nombres[c.user_id] = n; }
       for (const m of v.messages || []) {
-        let texto = '', tipo = '', id = '', mime = '';
+        let texto = '', tipo = '', id = '', mime = '', archivo = '';
         if (m.type === 'text') texto = (m.text && m.text.body) || '';
         else if (m.type === 'interactive') { const r = m.interactive || {}; texto = (r.button_reply || r.list_reply || {}).title || ''; }
         else if (m.type === 'button') texto = (m.button && m.button.text) || '';
         else if (m.type === 'location') { const l = m.location || {}; texto = `[Ubicación] ${l.name || ''} ${l.address || ''} (${l.latitude}, ${l.longitude})`.trim(); }
         else if (['image', 'audio', 'video', 'document', 'sticker'].includes(m.type)) {
-          const d = m[m.type] || {}; tipo = m.type; id = d.id || ''; mime = d.mime_type || ''; texto = d.caption || '';
-        } else texto = `[${m.type}]`;
+          const d = m[m.type] || {}; tipo = m.type; id = d.id || ''; mime = d.mime_type || ''; texto = d.caption || ''; archivo = d.filename || '';
+        } else if ((m.errors || []).some((x) => x.code === 131052)) texto = '[Archivo de más de 100 MB: WhatsApp no lo entregó]';
+        else texto = `[${m.type}]`;
         const r = m.referral || null;
         salida.push({ json: {
           canal: 'whatsapp', account: cuenta, conv: m.from || m.from_user_id, tel: m.from || '', nombre: nombres[m.from] || nombres[m.from_user_id] || '',
-          event_id: m.id, texto, media_tipo: tipo, media_id: id, media_mime: mime, media_url: '',
+          event_id: m.id, texto, media_tipo: tipo, media_id: id, media_mime: mime, media_nombre: archivo, media_url: '',
           origen: r ? { source_type: r.source_type || '', source_id: r.source_id || '', source_url: r.source_url || '',
                         ctwa_clid: r.ctwa_clid || '', headline: r.headline || '', body: r.body || '',
                         media_type: r.media_type || '', image_url: r.image_url || r.thumbnail_url || '', raw: r } : null,
@@ -139,19 +140,22 @@ for (const it of $input.all()) {
     for (const e of b.entry || []) for (const ev of e.messaging || []) {
       const msg = ev.message;
       if (!msg || msg.is_echo || msg.is_deleted) continue;
-      const adj = (msg.attachments || [])[0];
+      // Varias fotos juntas llegan en un solo evento: sale un mensaje por cada una.
+      const adjuntos = msg.attachments && msg.attachments.length ? msg.attachments : [null];
+      for (const [i, adj] of adjuntos.entries()) {
       let tipo = '', url = '';
       if (adj) { tipo = adj.type === 'image' ? 'image' : adj.type === 'audio' ? 'audio' : adj.type === 'video' ? 'video' : 'document'; url = (adj.payload && adj.payload.url) || ''; }
-      const r = msg.referral || ev.referral || null;
+      const r = i === 0 ? msg.referral || ev.referral || null : null;
       const ad = (r && r.ads_context_data) || {};
       salida.push({ json: {
         canal: 'instagram', account: ev.recipient.id, conv: ev.sender.id, tel: '', nombre: '',
-        event_id: msg.mid, texto: msg.text || (msg.quick_reply && msg.quick_reply.payload) || '',
-        media_tipo: tipo, media_id: url ? msg.mid : '', media_mime: '', media_url: url,
+        event_id: i ? `${msg.mid}#${i}` : msg.mid, texto: i ? '' : msg.text || (msg.quick_reply && msg.quick_reply.payload) || '',
+        media_tipo: tipo, media_id: url, media_mime: '', media_nombre: '', media_url: url,
         origen: r ? { source_type: r.source || 'ad', source_id: r.ad_id || '', source_url: '', ctwa_clid: '',
                       headline: ad.ad_title || '', body: '', media_type: ad.photo_url ? 'image' : '',
                       image_url: ad.photo_url || '', raw: r } : null,
       } });
+      }
     }
   }
 }
@@ -263,9 +267,9 @@ ON CONFLICT (account_id, conversation_id) DO NOTHING""",
     w.unir(groq, txt)
 
     reg = w.nodo('Registrar entrada', 'n8n-nodes-base.postgres', 2.5, sql(
-        'SELECT hestia.agente_entrada($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS r',
+        'SELECT hestia.agente_entrada($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) AS r',
         "[$json.account, $json.conv, $json.texto, $json.nombre, $json.tel, $json.event_id, $json.canal, "
-        "$json.media_tipo, $json.media_id, $json.media_mime]"),
+        "$json.media_tipo, $json.media_id, $json.media_mime, $json.media_nombre]"),
         [1980, 120], credentials=CRED_PG)
     w.unir(es_audio, reg, 1)
     w.unir(txt, reg)

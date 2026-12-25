@@ -10,7 +10,7 @@
 //   hestia.agente_salida(...)          registra la respuesta, aplica marcas, agenda recontacto
 //   hestia.recontactos_vencidos()      toma los recontactos para mandar ahora
 
-import { PERFILES_INICIALES, PROMPTS_ANTERIORES, TRIAGE_INSTAGRAM } from './prompts';
+import { ARCHIVOS, PERFILES_INICIALES, PROMPTS_ANTERIORES, TRIAGE_INSTAGRAM } from './prompts';
 import { INFORMACION_B2B } from './conocimiento';
 
 export async function migrarAgente(q) {
@@ -54,9 +54,11 @@ export async function migrarAgente(q) {
 
   // Entrada: registra el mensaje y devuelve que hacer. Un mensaje nuevo del cliente
   // cancela el recontacto pendiente de esa charla.
-  await q(`CREATE OR REPLACE FUNCTION hestia.agente_entrada(
+  await q(`DROP FUNCTION IF EXISTS hestia.agente_entrada(text, text, text, text, text, text, text, text, text, text);
+    CREATE OR REPLACE FUNCTION hestia.agente_entrada(
       p_account text, p_conv text, p_texto text, p_nombre text, p_tel text, p_event_id text,
-      p_canal text, p_media_tipo text, p_media_id text, p_media_mime text
+      p_canal text, p_media_tipo text, p_media_id text, p_media_mime text,
+      p_media_nombre text DEFAULT NULL
     ) RETURNS jsonb LANGUAGE plpgsql AS $fn$
     DECLARE
       v_cuenta hestia.cuentas%ROWTYPE;
@@ -74,7 +76,7 @@ export async function migrarAgente(q) {
       END IF;
       v_lead := hestia.ventas_registrar(p_account, p_conv, 'entrante', p_texto, p_nombre, p_tel,
                                         p_event_id, '', p_canal, '', '{}'::jsonb,
-                                        p_media_tipo, p_media_id, p_media_mime);
+                                        p_media_tipo, p_media_id, p_media_mime, p_media_nombre);
       UPDATE hestia.recontactos SET cancelado_en = now()
        WHERE account_id = p_account AND conversation_id = p_conv
          AND enviado_en IS NULL AND cancelado_en IS NULL;
@@ -149,10 +151,18 @@ export async function migrarAgente(q) {
       -- Mensajes consecutivos del mismo lado se juntan en uno (la API pide roles alternados).
       WITH ult AS (
         SELECT id, ts, direccion,
-               coalesce(texto, CASE media_tipo WHEN 'image' THEN '[Foto]' WHEN 'audio' THEN '[Audio sin transcribir]'
-                                               ELSE '[Adjunto]' END) AS texto
+               CASE WHEN direccion = 'saliente' THEN texto ELSE
+                 concat_ws(E'\\n', CASE media_tipo
+                     WHEN 'image' THEN '[Foto recibida]'
+                     WHEN 'video' THEN '[Video recibido]'
+                     WHEN 'sticker' THEN '[Sticker]'
+                     WHEN 'audio' THEN CASE WHEN texto IS NULL THEN '[Audio sin transcribir]' END
+                     WHEN 'document' THEN '[Documento recibido' || coalesce(': ' || nullif(translate(media_nombre, E'[]\\n\\r', ''), ''), '') || ']'
+                     ELSE CASE WHEN texto IS NULL THEN '[Adjunto]' END END, texto) END AS texto
           FROM hestia.mensajes
          WHERE account_id = p_account AND conversation_id = p_conv
+           -- Un archivo que mando el equipo sin texto va en el estado, no como si lo dijera el agente.
+           AND (direccion = 'entrante' OR texto IS NOT NULL)
          ORDER BY ts DESC, id DESC LIMIT 40
       ), ord AS (
         SELECT *, CASE WHEN direccion = 'entrante' THEN 'user' ELSE 'assistant' END AS rol,
@@ -197,12 +207,20 @@ export async function migrarAgente(q) {
           WHERE ct.id = v_lead.contacto_id
             AND (c.clave = 'nombre' AND ct.fuentes->'nombre'->>'por' = 'canal'
                  OR coalesce(ct.datos->>c.clave, em.datos->>c.clave, v_lead.datos->>c.clave) IS NULL)),
+        (SELECT 'Archivos que ya le mandó el equipo por este chat: ' || string_agg(x.d, '; ' ORDER BY x.id) FROM (
+           SELECT m.id, concat_ws(' ', CASE m.envio_tipo WHEN 'presupuesto' THEN 'presupuesto' ELSE 'documento' END,
+                    '«' || translate(m.media_nombre, E'[]\\n\\r', '') || '»',
+                    'el ' || to_char(m.ts AT TIME ZONE 'America/Argentina/Buenos_Aires', 'DD/MM')) AS d
+             FROM hestia.mensajes m
+            WHERE m.account_id = p_account AND m.conversation_id = p_conv AND m.envio_tipo IS NOT NULL
+            ORDER BY m.id DESC LIMIT 10) x),
         CASE WHEN v_lead.ficha IS NOT NULL AND v_lead.ficha <> '{}'::jsonb THEN 'Datos técnicos: ' || v_lead.ficha::text END);
 
       RETURN jsonb_build_object(
         'perfil', v_perfil.perfil,
         'system', CASE WHEN v_triage THEN $tri$${TRIAGE_INSTAGRAM}$tri$ || E'\\n\\n' ELSE '' END
                   || v_perfil.system_prompt
+                  || E'\\n\\n' || $arch$${ARCHIVOS}$arch$
                   || coalesce(E'\\n\\n' || v_lineas, '')
                   || E'\\n\\n' || hestia.campos_prompt(v_lead.linea, v_perfil.perfil)
                   || CASE WHEN btrim(v_perfil.informacion) <> ''

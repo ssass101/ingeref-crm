@@ -115,7 +115,7 @@ export async function migrarLeads(q) {
   //   p_linea:     '' o el id de un embudo activo (marca [[LINEA:...]] del agente)
   //   p_datos:     lo que anoto el agente ([[DATOS:{...}]]): las claves de hestia.campos van a
   //                su dato, si ese embudo lo tiene prendido; las demas (datos tecnicos), a ficha
-  //   p_media_*:   adjunto del mensaje (foto o audio): tipo, id de Meta y mime
+  //   p_media_*:   adjunto del mensaje: tipo, id de Meta (o URL, en Instagram), mime y nombre
   // Corte: el agente mando su ultima respuesta a alguien que insulta o que claramente no es
   // cliente. El lead pasa a Perdido con el motivo y la charla queda en pausa para siempre.
   // Se deshace con "Retomar agente" en la bandeja.
@@ -123,11 +123,15 @@ export async function migrarLeads(q) {
   // a otra etapa, no lo toca. Tampoco pisa datos que el equipo cargo o corrigio (dato_poner);
   // en lo demas gana lo ultimo que dijo el cliente.
   await q('DROP FUNCTION IF EXISTS hestia.ventas_registrar(text, text, text, text, text, text, text, text)');
-  await q(`CREATE OR REPLACE FUNCTION hestia.ventas_registrar(
+  // Al sumar un parametro cambia la firma: la anterior se borra en la misma transaccion (dos
+  // funciones que acepten la misma llamada la harian ambigua).
+  await q(`DROP FUNCTION IF EXISTS hestia.ventas_registrar(text, text, text, text, text, text, text, text, text, text, jsonb, text, text, text);
+    CREATE OR REPLACE FUNCTION hestia.ventas_registrar(
       p_account text, p_conv text, p_direccion text, p_texto text,
       p_nombre text, p_tel text, p_event_id text, p_marca text,
       p_canal text DEFAULT 'whatsapp', p_linea text DEFAULT '', p_datos jsonb DEFAULT '{}'::jsonb,
-      p_media_tipo text DEFAULT NULL, p_media_id text DEFAULT NULL, p_media_mime text DEFAULT NULL
+      p_media_tipo text DEFAULT NULL, p_media_id text DEFAULT NULL, p_media_mime text DEFAULT NULL,
+      p_media_nombre text DEFAULT NULL
     ) RETURNS integer LANGUAGE plpgsql AS $fn$
     DECLARE
       v_id integer;
@@ -152,18 +156,18 @@ export async function migrarLeads(q) {
         v_datos := '{}'::jsonb;
       END IF;
 
-      IF (btrim(coalesce(p_texto, '')) <> '' OR p_media_id IS NOT NULL)
+      IF (btrim(coalesce(p_texto, '')) <> '' OR nullif(p_media_id, '') IS NOT NULL)
          AND (coalesce(p_event_id, '') = ''
               OR NOT EXISTS (SELECT 1 FROM hestia.mensajes
                               WHERE account_id = p_account AND event_id = p_event_id)) THEN
         INSERT INTO hestia.mensajes
           (ts, account_id, conversation_id, canal, direccion, texto, lead_nombre, lead_tel,
-           event_id, respuesta_automatica, media_tipo, media_id, media_mime)
+           event_id, respuesta_automatica, media_tipo, media_id, media_mime, media_nombre)
         VALUES
           (now(), p_account, p_conv, v_canal,
            CASE WHEN p_direccion = 'saliente' THEN 'saliente' ELSE 'entrante' END,
            nullif(btrim(coalesce(p_texto, '')), ''), v_nombre, v_tel, nullif(p_event_id, ''),
-           p_direccion = 'saliente', p_media_tipo, p_media_id, p_media_mime);
+           p_direccion = 'saliente', nullif(p_media_tipo, ''), nullif(p_media_id, ''), nullif(p_media_mime, ''), nullif(left(p_media_nombre, 200), ''));
       END IF;
 
       -- Dos mensajes casi juntos de alguien nuevo no tienen que crear dos contactos.

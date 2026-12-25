@@ -37,7 +37,10 @@ export async function enviarTexto({ accountId, conversationId, texto }) {
     return { error: 'No se pudo conectar con Meta. Probá de nuevo.' };
   }
 
-  const { res, json, error } = r;
+  return resultado(r);
+}
+
+function resultado({ res, json, error }) {
   if (res.ok && !error) {
     return { ok: true, messageId: json?.messages?.[0]?.id || json?.message_id || null };
   }
@@ -50,4 +53,51 @@ export async function enviarTexto({ accountId, conversationId, texto }) {
     return { error: 'Demasiados mensajes seguidos a este contacto. Esperá un minuto.' };
   }
   return { error: 'Meta no pudo mandar el mensaje. Probá de nuevo en un rato.' };
+}
+
+// Manda un archivo con un texto opcional. En WhatsApp primero se sube (ahi Meta revisa formato
+// y tamaño) y despues se manda; en Instagram va todo junto y el texto sale en otro mensaje.
+// Devuelve { ok: true, messageId, mediaId, textoId?, aviso? } o { error, fueraDeVentana? }.
+export async function enviarArchivo({ accountId, conversationId, datos, mime, clase, nombre, texto }) {
+  if (!metaConfigurado()) return { error: 'Falta configurar META_TOKEN en Railway.' };
+  const cuenta = await cuentaDe(accountId);
+  if (!cuenta) return { error: 'La cuenta de esta charla no está dada de alta en el CRM.' };
+  const blob = new Blob([datos], { type: mime });
+  const form = new FormData();
+  try {
+    if (cuenta.canal === 'whatsapp') {
+      form.set('messaging_product', 'whatsapp');
+      form.set('type', mime);
+      form.set('file', blob, nombre);
+      const sub = await graph(`/${encodeURIComponent(accountId)}/media`, { method: 'POST', body: form, timeout: 90000 });
+      if (!sub.res.ok || !sub.json.id) {
+        console.error('[panel] subir archivo a Meta: HTTP', sub.res.status, sub.error?.code, sub.error?.message || '');
+        if (sub.error?.code === 190) return { error: 'Meta rechazó el token. Revisá META_TOKEN.' };
+        return { error: 'WhatsApp no aceptó el archivo. Fijate que no esté dañado o probá en PDF.' };
+      }
+      const media = { id: sub.json.id, ...(texto ? { caption: texto } : {}), ...(clase === 'document' ? { filename: nombre } : {}) };
+      const r = resultado(await graph(`/${encodeURIComponent(accountId)}/messages`, {
+        method: 'POST',
+        body: { messaging_product: 'whatsapp', recipient_type: 'individual', to: conversationId, type: clase, [clase]: media },
+      }));
+      return r.ok ? { ...r, mediaId: sub.json.id } : r;
+    }
+
+    if (!cuenta.page_id) return { error: 'Falta la página de Facebook vinculada a esta cuenta de Instagram.' };
+    const token = await tokenDePagina(cuenta.page_id);
+    form.set('recipient', JSON.stringify({ id: conversationId }));
+    form.set('messaging_type', 'RESPONSE');
+    form.set('message', JSON.stringify({ attachment: { type: clase === 'document' ? 'file' : clase, payload: {} } }));
+    // Instagram no acepta nombres con acentos ni otros simbolos.
+    form.set('filedata', blob, nombre.normalize('NFD').replace(/[^\x20-\x7e]/g, '') || 'archivo');
+    const r = resultado(await graph(`/${encodeURIComponent(cuenta.page_id)}/messages`, { method: 'POST', token, body: form, timeout: 90000 }));
+    if (!r.ok) return r;
+    const envio = { ...r, mediaId: r.messageId || 'enviado' };
+    if (!texto) return envio;
+    const t = await enviarTexto({ accountId, conversationId, texto });
+    return t.ok ? { ...envio, textoId: t.messageId } : { ...envio, aviso: 'El archivo salió, pero el texto no. Mandalo aparte.' };
+  } catch (err) {
+    console.error('[panel] envio de archivo a Meta:', err.message);
+    return { error: 'No se pudo conectar con Meta. Fijate si el archivo le llegó antes de probar de nuevo.' };
+  }
 }

@@ -7,27 +7,12 @@ import { pool, q } from './db';
 import { requireEquipo } from './auth';
 import { esEtapa, estadoCharla, PAUSA_HORAS } from './leads';
 import { enviarTexto } from './mensajeria';
+import { autorDe, enTransaccion, leadDeCharla, ponerPausa } from './charlas';
 
 // El CRM lo usan la agencia y el equipo de Ingeref (cualquier usuario activo).
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const corto = (v, max) => str(v).slice(0, max) || null;
-const autorDe = (user) => user.nombre || user.email;
-
-async function enTransaccion(fn) {
-  const cx = await pool.connect();
-  try {
-    await cx.query('BEGIN');
-    const r = await fn(cx);
-    await cx.query('COMMIT');
-    return r;
-  } catch (err) {
-    await cx.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    cx.release();
-  }
-}
 
 // Mueve un lead de etapa y deja constancia en el historial. Devuelve { ok } o { error }.
 // Se usa desde el tablero (arrastrar) y desde la ficha.
@@ -303,26 +288,6 @@ export async function asignarLead(prev, formData) {
 }
 
 // ---- Bandeja ----
-
-async function leadDeCharla(leadId) {
-  const id = Number(leadId);
-  if (!Number.isInteger(id) || id <= 0) return null;
-  const r = await pool.query('SELECT id, account_id, conversation_id, origen FROM hestia.leads WHERE id = $1', [id]);
-  const lead = r.rows[0];
-  return lead && lead.origen !== 'manual' ? lead : null;
-}
-
-async function ponerPausa(lead, horas, motivo, user) {
-  await pool.query(
-    `INSERT INTO hestia.conversacion_pausa (account_id, conversation_id, hasta, motivo, usuario_id)
-     VALUES ($1, $2, CASE WHEN $3::int IS NULL THEN 'infinity'::timestamptz ELSE now() + make_interval(hours => $3::int) END, $4, $5)
-     ON CONFLICT (account_id, conversation_id) DO UPDATE
-       SET hasta = CASE WHEN $3::int IS NULL THEN 'infinity'::timestamptz
-                        ELSE greatest(hestia.conversacion_pausa.hasta, now() + make_interval(hours => $3::int)) END,
-           motivo = EXCLUDED.motivo, usuario_id = EXCLUDED.usuario_id, actualizado_en = now()`,
-    [lead.account_id, lead.conversation_id, horas, motivo, user.id]
-  );
-}
 
 // Contesta desde el panel: manda por WhatsApp, guarda el mensaje con el usuario y calla
 // al agente PAUSA_HORAS en esa charla (si ya estaba pausado por mas tiempo, lo respeta).

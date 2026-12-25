@@ -8,6 +8,7 @@
 //                 no se manda ningun dato: llega un aviso de que falta.
 //   BACKUP_EMAIL  destinatario; si no esta, va a los administradores.
 //   BACKUP_HORAS  cada cuantas horas (por defecto 48).
+// Los archivos de las charlas (hestia.archivos) no van: no entran en un mail.
 // Para restaurar: scripts/restaurar-backup.mjs.
 
 import { gzipSync } from 'node:zlib';
@@ -50,7 +51,7 @@ export function cifrar(buf, frase) {
 export async function armarCopia() {
   const tablas = await q(
     `SELECT table_name FROM information_schema.tables
-      WHERE table_schema = 'hestia' AND table_type = 'BASE TABLE' ORDER BY table_name`
+      WHERE table_schema = 'hestia' AND table_type = 'BASE TABLE' AND table_name <> 'archivos' ORDER BY table_name`
   );
   const copia = { version: 1, creada: new Date().toISOString(), hestia: {}, n8n: {} };
   for (const { table_name } of tablas) {
