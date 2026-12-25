@@ -39,6 +39,18 @@ crear campos propios y sumar embudos. Las etapas son las mismas para todos.
 - Un embudo con agente nuevo crea su fila en `hestia.perfiles`. Para que conteste falta cargar su
   número en `hestia.cuentas` con ese `perfil`.
 
+## Archivos de las charlas
+
+- **Recibidos:** Meta los borra a los 7 días. `panel/lib/archivos.js` guarda una copia en
+  `hestia.archivos` cada minuto. Los de más de 25 MB no se guardan: se abren desde Meta mientras estén.
+- **Mandados:** desde la bandeja, como Documento o Presupuesto, con una descripción opcional. Quedan en
+  la sección Archivos de la ficha y en el historial, con autor y fecha. Formatos y tamaños en
+  `panel/lib/archivos-tipos.js`.
+- **El agente** sabe que llegó un archivo, pero no lo ve. La regla (`ARCHIVOS` en `prompts.js`) va fija
+  en todos los agentes, aunque se haya editado su prompt.
+- Los archivos no van en la copia de seguridad por mail (no entran). Se borran con la charla, a los 12 meses.
+- **Orden al publicar:** primero el panel (crea las columnas y funciones) y después el workflow de n8n.
+
 ## Variables de entorno (panel)
 
 | Variable | Para qué |

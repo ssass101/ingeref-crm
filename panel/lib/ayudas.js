@@ -39,7 +39,11 @@ export const AYUDA = {
 
   colores: 'Blanco: lo que escribe el cliente. Violeta: lo que contestó el agente de IA. Azul: lo que contestó alguien del equipo, con su nombre.',
 
+  adjuntar: 'Mandale un archivo por este mismo chat: PDF, Word, Excel, fotos o videos. Queda anotado qué se mandó, quién y cuándo.',
+  envioTipo: 'Es para el registro del equipo: el cliente no lo ve. Si mandás un presupuesto, después te ofrecemos pasar el contacto a «Presupuesto enviado».',
+
   // Ficha del contacto
+  archivos: 'Todo lo que se mandó y se recibió por el chat, con fecha y quién lo mandó. Tocá el nombre para abrirlo.',
   asignado: 'Quién se ocupa de este contacto. Si nadie lo tiene y contestás vos, queda asignado a vos.',
   etapa: 'El agente puede pasarlo a Calificado o a Perdido; los demás cambios los hace el equipo.',
   ficha: 'Lo que el agente fue anotando de la charla: tipo de instalación, equipo, metros. Conviene leerla antes de llamar.',
@@ -49,7 +53,7 @@ export const AYUDA = {
   notas: 'Apuntes internos del equipo. El cliente no los ve.',
   datos: 'La IA los completa leyendo la charla. Los que cargó ella dicen «IA»: tocá esa marca para ver la frase de donde salió y confirmarlo. Lo que corrige el equipo no se pisa.',
   oportunidades: 'Otros pedidos de la misma persona, en esta línea de negocio o en otra. Cada uno tiene su etapa, su monto y su responsable, y comparten los datos del contacto y la empresa.',
-  historial: 'Todo lo que pasó con este contacto, con fecha y autor: etapas, notas, tareas y avisos.',
+  historial: 'Todo lo que pasó con este contacto, con fecha y autor: etapas, notas, tareas, archivos mandados y avisos.',
 
   // Tareas
   agendarTarea: 'Las tareas se agendan desde la ficha de cada contacto: abrí la charla y usá la sección Tareas de la ficha.',

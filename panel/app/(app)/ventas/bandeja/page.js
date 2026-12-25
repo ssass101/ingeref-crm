@@ -2,11 +2,12 @@ import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { requireEquipo } from '@/lib/auth';
 import { q } from '@/lib/db';
-import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables } from '@/lib/leads';
+import { ETAPAS, ETAPA_LABEL, leadDe, listarBandeja, chatDe, archivosDe, estadoCharla, notasDe, eventosDe, tareasDe, otrasOportunidades, colegasDe, usuariosAsignables } from '@/lib/leads';
 import { listarEmbudos, nombresDeEmbudos, datosDeLead } from '@/lib/embudos';
 import { cuentasDeCharlas } from '@/lib/conexiones';
 import { mensajeriaConfigurada } from '@/lib/mensajeria';
 import { fmtFecha } from '@/lib/format';
+import { ENVIOS } from '@/lib/archivos-tipos';
 import { FormEtapa, FormNota, FormTarea, ListaTareas, FormAsignar } from '../Formularios';
 import { FichaDatos, FormOportunidad } from '../Datos';
 import Filtros from '../Filtros';
@@ -126,6 +127,33 @@ function Origen({ lead }) {
   );
 }
 
+const NOMBRE_ARCHIVO = { image: 'Foto', video: 'Video', document: 'Documento' };
+function Archivos({ archivos }) {
+  return (
+    <div className="card d-sec">
+      <div className="d-tit"><Icono nombre="adjuntar" size={13} />Archivos<Ayuda tema="los archivos" texto={AYUDA.archivos} /></div>
+      {archivos.length === 0 && <p className="nota-meta" style={{ margin: 0 }}>Todavía no se mandó ni se recibió ninguno.</p>}
+      {[['Mandados', archivos.filter((a) => a.direccion === 'saliente')], ['Recibidos', archivos.filter((a) => a.direccion === 'entrante')]].map(([titulo, filas]) => filas.length > 0 && (
+        <Fragment key={titulo}>
+          <div className="archivos-tit">{titulo}</div>
+          <ul className="archivos">
+            {filas.map((a) => (
+              <li key={a.id}>
+                <Icono nombre={a.media_tipo === 'image' ? 'imagen' : a.media_tipo === 'video' ? 'video' : 'presupuesto'} size={16} />
+                <div>
+                  <a href={`/api/media/${a.id}`} target="_blank" rel="noopener noreferrer">{a.media_nombre || NOMBRE_ARCHIVO[a.media_tipo]}</a>
+                  {a.envio_tipo && <div>{[ENVIOS[a.envio_tipo], a.envio_detalle].filter(Boolean).join(' · ')}</div>}
+                  <div className="nota-meta">{a.usuario ? `${a.usuario} · ` : ''}{fmtFecha(a.ts)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 // Bandeja de ventas: charlas a la izquierda, la charla con la caja para contestar en el
 // medio y, al costado, la etapa del embudo, los datos y las notas del lead.
 export default async function BandejaPage({ searchParams }) {
@@ -151,11 +179,11 @@ export default async function BandejaPage({ searchParams }) {
   const lead = pedido ? await leadDe(pedido) : null;
   const conChat = lead && lead.origen !== 'manual';
 
-  let mensajes = [], estado = null, notas = [], eventos = [], tareas = [], otras = [], datos = [], colegas = [], capi = { eventos: [], conClid: false };
+  let mensajes = [], estado = null, notas = [], eventos = [], tareas = [], otras = [], datos = [], colegas = [], archivos = [], capi = { eventos: [], conClid: false };
   if (lead) {
     if (conChat) {
       await q('UPDATE hestia.leads SET leido_hasta = now() WHERE id = $1', [lead.id]);
-      [mensajes, estado, capi] = await Promise.all([chatDe(lead), estadoCharla(lead), capiDe(lead)]);
+      [mensajes, estado, capi, archivos] = await Promise.all([chatDe(lead), estadoCharla(lead), capiDe(lead), archivosDe(lead)]);
     }
     [notas, eventos, tareas, otras, datos, colegas] = await Promise.all([
       notasDe(lead.id), eventosDe(lead.id), tareasDe(lead.id), otrasOportunidades(lead), datosDeLead(lead.id), colegasDe(lead),
@@ -226,6 +254,8 @@ export default async function BandejaPage({ searchParams }) {
               <div className="d-tit"><Icono nombre="datos" size={13} />Datos<Ayuda tema="la sección Datos" texto={AYUDA.datos} /></div>
               <FichaDatos key={lead.id} leadId={lead.id} linea={lead.linea} campos={datos} embudos={embudos} colegas={colegas} />
             </div>
+
+            {conChat && <Archivos archivos={archivos} />}
 
             <div className="card d-sec">
               <div className="d-tit"><Icono nombre="oportunidad" size={13} />Otras oportunidades<Ayuda tema="las otras oportunidades" texto={AYUDA.oportunidades} /></div>

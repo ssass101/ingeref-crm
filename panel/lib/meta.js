@@ -19,8 +19,9 @@ export const metaConfigurado = () => Boolean(process.env.META_TOKEN);
 export async function graph(path, { method = 'GET', body, token = process.env.META_TOKEN, timeout = 15000 } = {}) {
   const res = await fetch(`${GRAPH()}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    // Un FormData (subida de archivos) lleva su propio Content-Type.
+    headers: { Authorization: `Bearer ${token}`, ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) },
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(timeout),
   });
   const json = await res.json().catch(() => ({}));

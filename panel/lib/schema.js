@@ -75,8 +75,8 @@ export async function migrarBase(q) {
 
   // Todos los mensajes, entrantes y salientes. Los escribe hestia.ventas_registrar (n8n) y
   // el panel cuando alguien del equipo responde desde la bandeja (usuario_id).
-  // media_*: adjunto del mensaje (foto o audio). media_id es el id de Meta; el panel lo
-  // descarga a pedido con el token, asi no se guardan binarios en la base.
+  // media_*: adjunto del mensaje. media_id es el id de Meta (WhatsApp) o la URL (Instagram);
+  // la copia del archivo queda en hestia.archivos.
   await q(`CREATE TABLE IF NOT EXISTS hestia.mensajes (
     id bigserial PRIMARY KEY,
     ts timestamptz NOT NULL DEFAULT now(),
@@ -94,6 +94,22 @@ export async function migrarBase(q) {
     media_tipo text,
     media_id text,
     media_mime text
+  )`);
+  // media_nombre: nombre original. envio_*: que mando el equipo (documento o presupuesto) y su descripcion.
+  await q(`ALTER TABLE hestia.mensajes
+    ADD COLUMN IF NOT EXISTS media_nombre text,
+    ADD COLUMN IF NOT EXISTS envio_tipo text,
+    ADD COLUMN IF NOT EXISTS envio_detalle text`);
+  // Copia de cada archivo, recibido o mandado: Meta borra los recibidos a los 7 dias.
+  // datos es NULL mientras no se pudo bajar (ver archivos.js).
+  await q(`CREATE TABLE IF NOT EXISTS hestia.archivos (
+    mensaje_id bigint PRIMARY KEY REFERENCES hestia.mensajes(id) ON DELETE CASCADE,
+    mime text,
+    bytes integer,
+    datos bytea,
+    intentos smallint NOT NULL DEFAULT 0,
+    error text,
+    actualizado_en timestamptz NOT NULL DEFAULT now()
   )`);
   await q('CREATE INDEX IF NOT EXISTS mensajes_conv_idx ON hestia.mensajes (account_id, conversation_id, ts)');
   await q('CREATE UNIQUE INDEX IF NOT EXISTS mensajes_event_idx ON hestia.mensajes (account_id, event_id) WHERE event_id IS NOT NULL');

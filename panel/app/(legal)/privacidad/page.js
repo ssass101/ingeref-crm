@@ -25,7 +25,7 @@ export default function PrivacidadPage() {
 
       <h2>2. Qué datos tratamos</h2>
       <ul>
-        <li>Lo que nos escribís: mensajes, audios y fotos que mandás por WhatsApp o Instagram.</li>
+        <li>Lo que nos escribís: mensajes, audios, fotos, videos y documentos que mandás por WhatsApp o Instagram.</li>
         <li>Tus datos de contacto: nombre, teléfono o usuario de Instagram, y los que nos des (mail, empresa, cargo, dirección).</li>
         <li>Datos de tu consulta: zona, tipo de instalación, equipos, plazos.</li>
         <li>Si llegaste por un anuncio de Meta, qué anuncio fue.</li>

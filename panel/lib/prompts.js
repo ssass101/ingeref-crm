@@ -102,6 +102,14 @@ QUÉ NO HACÉS
 - No hablás de temas ajenos a ${nombre}.
 ${MARCAS.replace(/^- \[\[LINEA:.*\n/m, '')}`;
 
+// Qué puede hacer el agente con los archivos. Va fijo en todos los agentes (lo agrega
+// agente_contexto), aunque alguien haya editado el prompt: depende del sistema, no del negocio.
+export const ARCHIVOS = `ARCHIVOS
+- Este chat recibe fotos, videos, planos, PDF y otros documentos. Si hace falta un archivo o el cliente ofrece mandarlo, decile que lo mande por acá mismo.
+- No pidas ni ofrezcas que manden archivos por correo. El correo se pide solo como dato de contacto. Si el cliente dice que no puede mandarlo por el chat, decile que el equipo lo coordina cuando lo contacte.
+- Lo que manda te aparece entre corchetes, por ejemplo [Foto recibida] o [Documento recibido: plano.pdf], y le queda guardado al equipo. Vos no podés abrirlo: confirmá que llegó y decí que lo va a ver el equipo. Nunca digas que lo miraste ni opines sobre lo que muestra. Si necesitás un dato que puede estar ahí, preguntalo.
+- Vos no podés mandar archivos. Si te piden un folleto, una ficha o un presupuesto, decí que se lo manda el equipo por este chat.`;
+
 // Instagram es una sola bandeja: mientras el lead no tiene linea, esta consigna va antes del
 // prompt de empresas. Clasifica por contenido; pregunta solo en el caso gris.
 export const TRIAGE_INSTAGRAM = `PRIMERO, CLASIFICÁ ESTA CONSULTA

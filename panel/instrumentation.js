@@ -71,6 +71,19 @@ export async function register() {
     }, 60 * 1000);
   }
 
+  // Archivos que mandan los clientes: se guardan antes de que Meta los borre.
+  if (!globalThis.__archivos) {
+    globalThis.__archivos = setInterval(async () => {
+      try {
+        const { guardarRecibidos } = await import('./lib/archivos.js');
+        const r = await guardarRecibidos();
+        if (r.guardados || r.errores) console.log('[panel] Archivos recibidos:', JSON.stringify(r));
+      } catch (err) {
+        console.error('[panel] archivos recibidos:', err.message);
+      }
+    }, 60 * 1000);
+  }
+
   // Conversiones de Meta (CAPI) por etapa de los leads de ventas: cada minuto.
   if (!globalThis.__capiVentas) {
     globalThis.__capiVentas = setInterval(async () => {

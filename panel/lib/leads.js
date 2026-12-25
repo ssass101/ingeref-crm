@@ -46,7 +46,7 @@ export async function listarLeads({ verNuevosViejos = false, linea = '', asignad
             greatest(l.actualizado_en, l.etapa_desde, coalesce(um.ts, l.creado_en)) AS actividad
        FROM hestia.leads l
        LEFT JOIN LATERAL (
-              SELECT m.ts, m.texto, m.direccion
+              SELECT m.ts, ${sqlTexto('m')} AS texto, m.direccion
                 FROM hestia.mensajes m
                WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id
                ORDER BY m.ts DESC, m.id DESC
@@ -123,6 +123,10 @@ export async function eventosDe(leadId) {
 }
 
 // ---- Bandeja ----
+// Lo que se lee de un mensaje en las listas: su texto o, si es un archivo solo, qué es.
+const sqlTexto = (m) => `coalesce(${m}.texto, CASE ${m}.media_tipo WHEN 'image' THEN 'Foto' WHEN 'video' THEN 'Video'
+  WHEN 'audio' THEN 'Audio' WHEN 'sticker' THEN 'Sticker' WHEN 'document' THEN coalesce(${m}.media_nombre, 'Documento') END)`;
+
 // WhatsApp deja escribir libre solo dentro de las 24 h desde el ultimo mensaje del cliente.
 export const VENTANA_HORAS = 24;
 // Al contestar a mano desde el panel, el agente se calla este tiempo en esa charla.
@@ -142,7 +146,7 @@ export async function listarBandeja({ linea = '', asignado = '', canal = '', use
                 AND m.ts > coalesce(l.leido_hasta, '-infinity'::timestamptz)) AS sin_leer
        FROM hestia.leads l
        JOIN LATERAL (
-              SELECT m.ts, m.texto, m.direccion
+              SELECT m.ts, ${sqlTexto('m')} AS texto, m.direccion
                 FROM hestia.mensajes m
                WHERE m.account_id = l.account_id AND m.conversation_id = l.conversation_id
                ORDER BY m.ts DESC, m.id DESC
@@ -160,12 +164,26 @@ export async function listarBandeja({ linea = '', asignado = '', canal = '', use
 // Mensajes de la charla, con quien los mando. despuesDe: solo los mas nuevos (polling).
 export async function chatDe(lead, despuesDe = 0) {
   return q(
-    `SELECT m.id, m.ts, m.direccion, m.texto, m.media_tipo, m.media_id, coalesce(u.nombre, u.email) AS usuario
+    `SELECT m.id, m.ts, m.direccion, m.texto, m.media_tipo, m.media_id, m.media_mime, m.media_nombre,
+            m.envio_tipo, m.envio_detalle, coalesce(u.nombre, u.email) AS usuario
        FROM hestia.mensajes m
        LEFT JOIN hestia.usuarios u ON u.id = m.usuario_id
       WHERE m.account_id = $1 AND m.conversation_id = $2 AND m.id > $3
       ORDER BY m.ts ASC, m.id ASC`,
     [lead.account_id, lead.conversation_id, Number(despuesDe) || 0]
+  );
+}
+
+// Archivos de la charla, recibidos y mandados (sin audios ni stickers), del mas nuevo al mas viejo.
+export async function archivosDe(lead) {
+  return q(
+    `SELECT m.id, m.ts, m.direccion, m.media_tipo, m.media_nombre, m.envio_tipo, m.envio_detalle, coalesce(u.nombre, u.email) AS usuario
+       FROM hestia.mensajes m
+       LEFT JOIN hestia.usuarios u ON u.id = m.usuario_id
+      WHERE m.account_id = $1 AND m.conversation_id = $2 AND m.media_id <> ''
+        AND m.media_tipo IN ('image', 'video', 'document')
+      ORDER BY m.ts DESC, m.id DESC LIMIT 100`,
+    [lead.account_id, lead.conversation_id]
   );
 }
 

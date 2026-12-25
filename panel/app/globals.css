@@ -1178,7 +1178,7 @@ h2.bloque span { font-size: 12px; font-weight: 400; color: var(--muted); }
 .topbar .userbox select { border-radius: 4px; padding: 3px 8px; font-size: 13px; }
 .topbar button, .topbar .btn { border-radius: 4px; padding: 3px 10px; font-size: 12.5px; }
 .topbar strong { font-weight: 600; letter-spacing: -0.01em; }
-.msg-foto { display: block; max-width: 240px; max-height: 240px; border-radius: 8px; margin: 4px 0; }
+.msg-foto { display: block; max-width: min(240px, 100%); max-height: 240px; border-radius: 8px; margin: 4px 0; }
 
 /* Los links con forma de botón ocupan su alto real (antes se pisaban con lo de abajo). */
 .btn { display: inline-block; }
@@ -1489,3 +1489,30 @@ button.dt-ia > .icono { margin-right: 0; }
   .ag-prueba { position: static; max-height: none; }
   .ag-prueba .chat-scroll { max-height: 420px; }
 }
+
+/* ---- Archivos en la charla y en la ficha ---- */
+.msg-video { display: block; width: 280px; max-width: 100%; max-height: 260px; border-radius: 8px; margin: 4px 0; background: #000; }
+.msg-bajar, .msg-envio { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.msg-envio { display: flex; color: var(--brand); font-weight: 600; margin: 2px 0; }
+.msg-doc { display: flex; align-items: center; gap: 9px; margin: 4px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.msg-doc > .icono { color: var(--brand); flex: none; }
+.msg-doc a { overflow-wrap: anywhere; font-weight: 600; }
+.msg-doc .msg-doc-bajar { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; margin-left: auto; border-radius: 4px; color: var(--muted); }
+.msg-doc .msg-doc-bajar:hover { color: var(--brand); background: var(--bg); }
+.vt .bj-clip { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; flex: none; }
+.bj-clip > .icono { margin: 0; }
+.bj-adjunto, .bj-oferta { flex: 1 1 100%; border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; background: var(--bg); font-size: 13px; }
+.bj-adjunto { display: grid; gap: 8px; }
+.bj-adjunto-nombre, .bj-adjunto-datos, .bj-oferta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bj-adjunto-nombre strong { overflow-wrap: anywhere; }
+.bj-adjunto-nombre > .icono, .bj-oferta > .icono { color: var(--brand); flex: none; }
+.bj-adjunto-nombre button { margin-left: auto; }
+.bj-adjunto-datos input { flex: 1 1 200px; min-width: 0; }
+.bj-adjunto .tema button { border: 0; background: none; color: var(--muted); padding: 5px 12px; font-size: 13px; }
+.bj-adjunto .tema button[aria-pressed='true'] { background: var(--brand); color: #fff; font-weight: 600; }
+.bj-oferta span { flex: 1 1 220px; }
+.archivos-tit { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+.archivos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
+.archivos li { display: flex; gap: 8px; }
+.archivos li > .icono { color: var(--brand); flex: none; margin-top: 2px; }
+.archivos a { font-weight: 600; overflow-wrap: anywhere; }
