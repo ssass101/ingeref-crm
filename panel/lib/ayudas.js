@@ -6,7 +6,7 @@ export const AYUDA = {
   // Menú y barra superior
   bandeja: 'Todas las charlas de WhatsApp e Instagram. Acá leés, contestás y ves los datos de cada contacto.',
   embudo: 'Los contactos ordenados por etapa, de Nuevo a Ganado. Sirve para ver de un vistazo en qué está cada venta.',
-  contactos: 'La lista de todas las personas, con buscador y filtros. También muestra cuántos contactos trajo cada campaña.',
+  contactos: 'La lista de todas las personas, con buscador y filtros. Tocá un nombre para ver su resumen. También muestra cuántos contactos trajo cada campaña.',
   tareas: 'Lo que quedó agendado con cada contacto: llamar, visitar, mandar un presupuesto. El número rojo cuenta las de hoy y las vencidas.',
   usuarios: 'Quién puede entrar al CRM, con qué permisos y de qué líneas de negocio recibe avisos por mail. Solo lo ve la agencia.',
   embudos: 'Qué datos se piden en cada línea de negocio y quién los completa. También se crean campos propios y embudos nuevos. Solo lo ve la agencia.',
@@ -103,7 +103,7 @@ export const PASOS_TUTORIAL = [
   { icono: 'hola', titulo: 'Bienvenido al CRM de Ingeref', texto: 'Acá llegan las consultas de WhatsApp e Instagram. Un agente de IA las contesta primero y el equipo sigue con las que valen la pena. En un minuto te mostramos dónde está cada cosa.' },
   { ancla: 'bandeja', icono: 'bandeja', titulo: 'Bandeja', texto: 'Acá encontrás todas las charlas. Leés, contestás y cargás notas sin salir de la pantalla. Cuando contestás vos, el agente se calla 12 horas en esa charla.' },
   { ancla: 'embudo', icono: 'embudo', titulo: 'Embudo', texto: 'Acá ves en qué etapa está cada venta: Nuevo, Calificado, Visita o reunión, Presupuesto enviado, Ganado o Perdido. Arrastrás la tarjeta para cambiarla de etapa.' },
-  { ancla: 'contactos', icono: 'contactos', titulo: 'Contactos', texto: 'Acá buscás a cualquier persona por nombre, teléfono, empresa o zona. También podés descargar la lista.' },
+  { ancla: 'contactos', icono: 'contactos', titulo: 'Contactos', texto: 'Acá buscás a cualquier persona por nombre, teléfono, empresa o zona. Tocá un nombre para ver su resumen al costado. También podés descargar la lista.' },
   { ancla: 'tareas', icono: 'tareas', titulo: 'Tareas', texto: 'Acá está lo que agendaste con cada contacto. Las de hoy y las vencidas aparecen primero.' },
   { ancla: 'usuarios', icono: 'usuarios', titulo: 'Usuarios', texto: 'Acá das de alta a la gente de Ingeref y elegís de qué líneas de negocio recibe avisos por mail. Esta sección la ve solo la agencia.' },
   { ancla: 'embudos', icono: 'embudos', titulo: 'Embudos y datos', texto: 'Elegís qué datos se piden en cada línea de negocio y si los pregunta la IA, los anota o los carga el equipo. También creás campos propios y embudos nuevos.' },

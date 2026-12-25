@@ -342,6 +342,42 @@ export async function colegasDe(lead) {
   );
 }
 
+// Un renglón del historial en palabras. nombres: { id: nombre } de los embudos.
+export function textoEvento(e, nombres) {
+  if (e.tipo === 'alta') return `Entró como ${ETAPA_LABEL[e.a] || e.a}${e.detalle ? ` (${e.detalle})` : ''}`;
+  if (e.tipo === 'etapa') {
+    const base = `${ETAPA_LABEL[e.de] || e.de || '—'} → ${ETAPA_LABEL[e.a] || e.a}`;
+    return e.detalle ? `${base} (${e.detalle})` : base;
+  }
+  if (e.tipo === 'nota') return 'Nota agregada';
+  if (e.tipo === 'linea') return `Línea de negocio: ${nombres[e.a] || e.a || 'sin definir'}`;
+  return e.detalle || e.tipo;
+}
+
+// Lo que sigue y lo último que pasó con una persona, juntando todas sus oportunidades (mismo
+// contacto o mismo teléfono). Deja afuera lo que anota el sistema: avisos, Meta y datos de la IA.
+export async function resumenDePersona(lead) {
+  const suyas = `SELECT id FROM hestia.leads
+                  WHERE id = $1 OR contacto_id = $3 OR hestia.tel_clave(telefono) = hestia.tel_clave($2)`;
+  const params = [lead.id, lead.telefono, lead.contacto_id];
+  const [tareas, eventos] = await Promise.all([
+    q(
+      `SELECT id, texto, to_char(vence, 'DD/MM') AS dia, (vence < ${HOY_AR}) AS vencida, (vence = ${HOY_AR}) AS hoy,
+              count(*) OVER ()::int AS pendientes
+         FROM hestia.lead_tareas WHERE hecha_en IS NULL AND lead_id IN (${suyas})
+        ORDER BY vence, id LIMIT 1`,
+      params
+    ),
+    q(
+      `SELECT id, tipo, de, a, detalle, autor, ts FROM hestia.lead_eventos
+        WHERE tipo NOT IN ('alerta', 'capi', 'dato') AND lead_id IN (${suyas})
+        ORDER BY ts DESC, id DESC LIMIT 3`,
+      params
+    ),
+  ]);
+  return { tarea: tareas[0] ?? null, eventos };
+}
+
 // ---- Tareas ----
 export async function tareasDe(leadId) {
   return q(
