@@ -190,18 +190,45 @@ export async function migrarCampos(q) {
     END
     $fn$`);
 
+  // Contactos que son la misma persona. 'unidos': las oportunidades de otro_id (leads) pasaron a
+  // contacto_id; otro_id queda sin oportunidades, tal cual estaba, para poder deshacerlo. tenia y
+  // tenia_empresa: qué datos tenía contacto_id antes de recibir los del otro. 'distintos': el
+  // equipo dijo que no son la misma persona, y no se vuelve a sugerir.
+  await q(`CREATE TABLE IF NOT EXISTS hestia.contactos_repetidos (
+    id serial PRIMARY KEY,
+    contacto_id integer NOT NULL REFERENCES hestia.contactos(id) ON DELETE CASCADE,
+    otro_id integer NOT NULL REFERENCES hestia.contactos(id) ON DELETE CASCADE,
+    decision text NOT NULL CHECK (decision IN ('unidos', 'distintos')),
+    leads integer[] NOT NULL DEFAULT '{}',
+    tenia text[] NOT NULL DEFAULT '{}',
+    tenia_empresa boolean NOT NULL DEFAULT false,
+    autor text,
+    usuario_id integer,
+    ts timestamptz NOT NULL DEFAULT now(),
+    deshecho_en timestamptz
+  )`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS contactos_unidos_idx ON hestia.contactos_repetidos (otro_id) WHERE decision = 'unidos' AND deshecho_en IS NULL");
+  await q('CREATE INDEX IF NOT EXISTS contactos_repetidos_idx ON hestia.contactos_repetidos (contacto_id) WHERE deshecho_en IS NULL');
+
   // Contacto de alguien que escribe o que se carga a mano. Solo se reconoce por un teléfono
   // seguro (el del propio WhatsApp o uno cargado por el equipo), nunca por uno que alguien
   // dijo en una charla: si no, un desconocido podría quedar unido a los datos de otra persona.
   await q(`CREATE OR REPLACE FUNCTION hestia.contacto_para(p_tel text)
     RETURNS integer LANGUAGE plpgsql AS $fn$
-    DECLARE v_id integer;
+    DECLARE v_id integer; v_unido integer;
     BEGIN
       SELECT id INTO v_id FROM hestia.contactos
        WHERE hestia.tel_clave(p_tel) IS NOT NULL
          AND hestia.tel_clave(datos->>'telefono') = hestia.tel_clave(p_tel)
          AND fuentes->'telefono'->>'por' IN ('canal', 'equipo')
        ORDER BY id LIMIT 1;
+      -- Si se unió a otro contacto, es ese (que a su vez pudo unirse a otro).
+      LOOP
+        SELECT contacto_id INTO v_unido FROM hestia.contactos_repetidos
+         WHERE otro_id = v_id AND decision = 'unidos' AND deshecho_en IS NULL;
+        EXIT WHEN NOT FOUND;
+        v_id := v_unido;
+      END LOOP;
       IF v_id IS NULL THEN
         INSERT INTO hestia.contactos DEFAULT VALUES RETURNING id INTO v_id;
       END IF;

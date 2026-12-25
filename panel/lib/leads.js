@@ -354,15 +354,20 @@ export function textoEvento(e, nombres) {
   return e.detalle || e.tipo;
 }
 
+// Las oportunidades de una persona: mismo contacto o mismo teléfono.
+export const LEADS_DE_PERSONA = `SELECT id FROM hestia.leads
+  WHERE id = $1 OR contacto_id = $3 OR hestia.tel_clave(telefono) = hestia.tel_clave($2)`;
+export const paramsPersona = (lead) => [lead.id, lead.telefono, lead.contacto_id];
+
 // Lo que sigue y lo último que pasó con una persona, juntando todas sus oportunidades (mismo
 // contacto o mismo teléfono). Deja afuera lo que anota el sistema: avisos, Meta y datos de la IA.
 export async function resumenDePersona(lead) {
-  const suyas = `SELECT id FROM hestia.leads
-                  WHERE id = $1 OR contacto_id = $3 OR hestia.tel_clave(telefono) = hestia.tel_clave($2)`;
-  const params = [lead.id, lead.telefono, lead.contacto_id];
+  const suyas = LEADS_DE_PERSONA;
+  const params = paramsPersona(lead);
   const [tareas, eventos] = await Promise.all([
     q(
-      `SELECT id, texto, to_char(vence, 'DD/MM') AS dia, (vence < ${HOY_AR}) AS vencida, (vence = ${HOY_AR}) AS hoy,
+      `SELECT id, texto, to_char(vence, 'DD/MM') AS dia, to_char(vence, 'YYYY-MM-DD') AS vence,
+              (SELECT coalesce(u.nombre, u.email) FROM hestia.leads l JOIN hestia.usuarios u ON u.id = l.asignado_a WHERE l.id = lead_id) AS responsable, (vence < ${HOY_AR}) AS vencida, (vence = ${HOY_AR}) AS hoy,
               count(*) OVER ()::int AS pendientes
          FROM hestia.lead_tareas WHERE hecha_en IS NULL AND lead_id IN (${suyas})
         ORDER BY vence, id LIMIT 1`,

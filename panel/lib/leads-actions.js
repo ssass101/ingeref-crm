@@ -51,7 +51,7 @@ export async function moverEtapa(leadId, etapa, motivo = '') {
   revalidatePath('/ventas');
   revalidatePath(`/ventas/${id}`);
   revalidatePath('/ventas/bandeja');
-  revalidatePath('/ventas/contactos');
+  revalidatePath('/ventas/contactos', 'layout');
   return { ok: true };
 }
 
@@ -91,7 +91,7 @@ export async function agregarNota(prev, formData) {
   }
   revalidatePath(`/ventas/${id}`);
   revalidatePath('/ventas/bandeja');
-  revalidatePath('/ventas/contactos');
+  revalidatePath('/ventas/contactos', 'layout');
   return { ok: 'Nota guardada.', n: Date.now() };
 }
 
@@ -125,7 +125,7 @@ function refrescarLead(id) {
   revalidatePath('/ventas');
   revalidatePath(`/ventas/${id}`);
   revalidatePath('/ventas/bandeja');
-  revalidatePath('/ventas/contactos');
+  revalidatePath('/ventas/contactos', 'layout');
 }
 
 export async function guardarDatosLead(prev, formData) {
@@ -287,7 +287,7 @@ export async function asignarLead(prev, formData) {
   }
   revalidatePath('/ventas');
   revalidatePath('/ventas/bandeja');
-  revalidatePath('/ventas/contactos');
+  revalidatePath('/ventas/contactos', 'layout');
   return { ok: 'Asignado.' };
 }
 
@@ -377,7 +377,7 @@ export async function crearTarea(prev, formData) {
     return { error: 'No se pudo guardar la tarea.' };
   }
   revalidatePath('/ventas/bandeja');
-  revalidatePath('/ventas/contactos');
+  revalidatePath('/ventas/contactos', 'layout');
   revalidatePath('/ventas/tareas');
   revalidatePath('/', 'layout');
   return { ok: 'Tarea agendada.', n: Date.now() };
@@ -390,7 +390,7 @@ export async function completarTarea(tareaId, hecha = true) {
   if (!Number.isInteger(id) || id <= 0) return { error: 'Tarea no válida.' };
   await pool.query('UPDATE hestia.lead_tareas SET hecha_en = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1', [id, Boolean(hecha)]);
   revalidatePath('/ventas/bandeja');
-  revalidatePath('/ventas/contactos');
+  revalidatePath('/ventas/contactos', 'layout');
   revalidatePath('/ventas/tareas');
   revalidatePath('/', 'layout');
   return { ok: true };
